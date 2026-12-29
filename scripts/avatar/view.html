@@ -1,0 +1,11 @@
+<body style="margin:0"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script><script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+const q=new URLSearchParams(location.search),shots=JSON.parse(q.get('s')),W=+q.get('w')||420,H=+q.get('h')||760
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W*shots.length,H);r.toneMapping=T.ACESFilmicToneMapping;r.shadowMap.enabled=true;document.body.append(r.domElement)
+const s=new T.Scene();s.background=new T.Color('#b9c4cc');s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.55
+const l=new T.DirectionalLight('#fff0d8',2.6);l.position.set(2,4,3.5);l.castShadow=true;l.shadow.mapSize.set(2048,2048);Object.assign(l.shadow.camera,{left:-1.5,right:1.5,top:2,bottom:-1});l.shadow.normalBias=.01;s.add(l)
+const g=(await new GLTFLoader().loadAsync('/x/'+q.get('f')+'?'+Date.now())).scene;g.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});s.add(g)
+const f=new T.Mesh(new T.CircleGeometry(3,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:'#8d8a84'}));f.receiveShadow=true;s.add(f)
+window.g=g;window.T=T;if(q.get('pose'))eval(q.get('pose'))
+r.setScissorTest(true);shots.forEach(([a,y,d,ty,fov=30],i)=>{const c=new T.PerspectiveCamera(fov,W/H,.05,50),t=a*Math.PI/180;c.position.set(Math.sin(t)*d,y,Math.cos(t)*d);c.lookAt(0,ty,0);r.setViewport(i*W,0,W,H);r.setScissor(i*W,0,W,H);r.render(s,c)});document.title='ok'
+</script>

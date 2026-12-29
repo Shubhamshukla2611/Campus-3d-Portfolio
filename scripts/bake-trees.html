@@ -1,0 +1,39 @@
+<!doctype html>
+<script type="module">
+  import { Tree } from '@dgreenheck/ez-tree'
+  import { Box3, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
+  import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+
+  const loaded = async (t) => {
+    if (!t) return null
+    while (!t.image?.width) await new Promise((r) => setTimeout(r, 50))
+    return t
+  }
+
+  window.bakeTree = async ({ preset, seed, leaves, size }) => {
+    const tree = new Tree()
+    tree.loadPreset(preset)
+    tree.options.seed = seed
+    tree.options.leaves.count = leaves
+    tree.options.leaves.size = size
+    tree.generate()
+
+    const bark = tree.branchesMesh.material
+    const leaf = tree.leavesMesh.material
+    const out = new Group()
+    const add = (name, geometry, material) => {
+      const mesh = new Mesh(geometry, material)
+      mesh.name = name
+      out.add(mesh)
+    }
+    add('bark', tree.branchesMesh.geometry, new MeshStandardMaterial({ map: await loaded(bark.map), normalMap: await loaded(bark.normalMap), roughness: 1 }))
+    add('leaves', tree.leavesMesh.geometry, new MeshStandardMaterial({ map: await loaded(leaf.map), alphaTest: 0.5, side: 2, roughness: 0.8 }))
+
+    const buffer = await new GLTFExporter().parseAsync(out, { binary: true })
+    const bytes = new Uint8Array(buffer)
+    let binary = ''
+    for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768))
+    const box = new Box3().setFromObject(out).getSize(new Vector3())
+    return { data: btoa(binary), triangles: tree.triangleCount, size: box.toArray() }
+  }
+</script>

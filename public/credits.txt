@@ -1,0 +1,12 @@
+CREDITS
+
+The guide who walks through the campus was made with MetaPerson Creator by Avatar SDK
+  https://avatarsdk.com/metaperson-creator/
+  Changes: new skeleton and posture, smaller textures
+
+Sounds, all CC0 or in the public domain, cut and blended into loops
+  Piano: "Morning Sky" by Centurion_of_war and "Forget Me Not", music by Kistol, both from opengameart.org
+  Park birds: "Park ambiences", opengameart.org. Single bird: ezwa, PDSounds, Wikimedia Commons
+  Crickets: Ted Kerr, opengameart.org. Fountain in Toulouse: aldor, PDSounds, Wikimedia Commons
+  Road: "High traffic road sounds", opengameart.org. Canteen: "Restaurant ambience", Wikimedia Commons
+  Footsteps: "Fantozzi's footsteps", opengameart.org

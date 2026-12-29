@@ -1,0 +1,878 @@
+/* The look of everything that floats over the campus: light, quiet type, a warm white and one soft gold. The picture does
+   the rest. */
+/* Own lettering for the name and all headings: capitals, figures and a few signs (scripts/display-font.py). Small enough
+   for the build to put it into this file, so that nothing shows in another face first. */
+@font-face {
+  font-family: 'Campus Display';
+  src: url('./display.woff2') format('woff2');
+  font-display: block;
+}
+
+:root {
+  --display: 'Campus Display', 'Outfit Variable', sans-serif;
+  --night: 9 13 22;
+  --cream: #f8f5ee;
+  --quiet: rgb(248 245 238 / 0.76);
+  --gold: #ecc78f;
+  --gold-light: #fbe5bf;
+  --line: rgb(248 245 238 / 0.2);
+  --glass: rgb(var(--night) / 0.5);
+  --gutter: clamp(18px, 4.4vw, 72px);
+  --bar: 34px; /* height of the row at the top */
+  --nav-height: 40px; /* kept free at the bottom */
+
+  font-family: 'Outfit Variable', system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 350;
+  line-height: 1.5;
+  color: var(--cream);
+  background: #17191a;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold-light);
+  outline-offset: 4px;
+}
+
+/* What is up until the campus stands, see Opening.jsx */
+.film {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #2b2a45;
+}
+
+.film img,
+.film > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--middle, 50%) 50%;
+  transform: scale(var(--closer, 1));
+  transform-origin: var(--middle, 50%) 50%;
+}
+
+.film > video {
+  opacity: 0;
+}
+
+/* Someone who comes back to a place further on, until the first script has taken them there */
+.is-back .opening {
+  visibility: hidden;
+}
+
+/* Past the end of the film the picture no longer follows, so it steps back behind a line that says why. */
+.film > picture,
+.film > video {
+  transition: filter 0.6s;
+}
+
+.film.is-over > picture,
+.film.is-over > video {
+  filter: blur(12px) brightness(0.8);
+}
+
+.coming {
+  position: fixed;
+  inset: 44% 0 auto;
+  text-align: center;
+  font-size: 1.1rem;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.coming.is-on {
+  opacity: 1;
+  transition: opacity 0.5s 0.4s;
+}
+
+.walk-canvas {
+  position: fixed;
+  inset: 0;
+}
+
+.walk-canvas > div {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.walk-canvas.is-ready > div {
+  opacity: 1;
+}
+
+.icon {
+  flex: none;
+  width: 1.3em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon .solid {
+  fill: currentColor;
+}
+
+.accent {
+  color: var(--gold);
+}
+
+.eyebrow {
+  font-size: 0.76rem;
+  font-weight: 450;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+
+/* --- Buttons: a filled pill for the one thing to do next, .is-line for everything else --- */
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 24px;
+  border: 1px solid var(--cream);
+  border-radius: 99px;
+  background: var(--cream);
+  color: #12151d;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s,
+    scale 0.15s;
+}
+
+.button:hover {
+  border-color: var(--gold-light);
+  background: var(--gold-light);
+}
+
+.button:active {
+  scale: 0.98;
+}
+
+.button .icon {
+  width: 1.15em;
+  transition: translate 0.25s;
+}
+
+.button:hover .icon {
+  translate: 3px 0;
+}
+
+.button.is-line {
+  border-color: rgb(248 245 238 / 0.38);
+  background: var(--glass);
+  color: var(--cream);
+}
+
+.button.is-line:hover {
+  border-color: var(--gold-light);
+  color: var(--gold-light);
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgb(248 245 238 / 0.3);
+  border-radius: 50%;
+  background: rgb(var(--night) / 0.28);
+  color: var(--cream);
+  font: inherit;
+  transition:
+    color 0.25s,
+    border-color 0.25s;
+}
+
+.round .icon {
+  width: 18px;
+}
+
+.tour,
+.tour-small {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.tour .round {
+  width: 46px;
+  height: 46px;
+}
+
+.tour:hover .round,
+.tour-small:hover .round,
+.round:hover {
+  color: var(--gold-light);
+  border-color: var(--gold-light);
+}
+
+.hero-sound {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 20px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: rgb(248 245 238 / 0.82);
+  font: inherit;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.25s;
+}
+
+.hero-sound .icon {
+  width: 18px;
+  color: var(--gold-light);
+}
+
+.hero-sound:hover {
+  color: var(--gold-light);
+}
+
+/* --- The row at the top --- */
+.top-bar {
+  position: fixed;
+  z-index: 2;
+  inset: 22px var(--gutter) auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  pointer-events: none;
+}
+
+/* Keeps the row readable in front of a bright sky */
+.top-bar::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 118px;
+  background: linear-gradient(to bottom, rgb(var(--night) / 0.62), rgb(var(--night) / 0.3) 50%, rgb(var(--night) / 0));
+}
+
+.top-bar button {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.logo {
+  width: auto;
+  height: 46px;
+}
+
+.brand-name {
+  font-family: var(--display);
+  font-size: 0.84rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Which part of the campus this is */
+.place {
+  position: fixed;
+  left: var(--gutter);
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.84rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px rgb(var(--night) / 0.8);
+}
+
+.place .icon {
+  width: 17px;
+  color: var(--gold);
+}
+
+.tour-small .words {
+  display: none;
+}
+
+.time-switch:disabled {
+  cursor: default;
+}
+
+/* The fade between times of day must not swallow clicks. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.9s;
+}
+
+/* --- The stops --- */
+.walk-nav {
+  position: fixed;
+  z-index: 2;
+  top: 22px;
+  right: calc(var(--gutter) + 160px);
+}
+
+.walk-nav ol {
+  display: flex;
+  gap: clamp(20px, 2.3vw, 36px);
+}
+
+/* The mark at the left leads there already. */
+.walk-nav li:first-child {
+  display: none;
+}
+
+.walk-nav button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+
+.walk-nav button .icon {
+  display: none;
+}
+
+.walk-nav button::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+  translate: -50% 0;
+  scale: 0;
+  transition: scale 0.3s;
+}
+
+.walk-nav button:hover,
+.walk-nav [aria-current] {
+  color: var(--cream);
+}
+
+.walk-nav [aria-current]::after {
+  scale: 1;
+}
+
+/* How much of the walk is done */
+.way {
+  --walked: 0;
+  position: fixed;
+  inset: auto 0 0;
+  height: 2px;
+  background: rgb(248 245 238 / 0.14);
+  pointer-events: none;
+}
+
+.way-walked {
+  height: 100%;
+  background: linear-gradient(to right, rgb(236 199 143 / 0.35), var(--gold-light));
+  transform: scaleX(var(--walked));
+  transform-origin: left;
+}
+
+/* --- The opening --- */
+.opening {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Only behind the words: the campus itself keeps its light. */
+.opening-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgb(var(--night) / 0.84), rgb(var(--night) / 0.62) 27%, rgb(var(--night) / 0) 53%);
+}
+
+/* They change with every step, so each keeps a layer of its own instead of being painted again. */
+.opening-shade,
+.opening-parts {
+  will-change: opacity;
+}
+
+.opening-parts {
+  --gone: 0;
+  position: absolute;
+  inset: 0;
+}
+
+.hero {
+  position: absolute;
+  left: var(--gutter);
+  top: 50%;
+  translate: 0 -46%;
+  transform: translateX(calc(var(--gone) * -12vw));
+  will-change: transform;
+}
+
+.hero h1 {
+  width: min-content;
+  margin: 0.12em 0 0 -0.047em;
+  font-family: var(--display);
+  font-size: min(6.3vw, 13.2vh);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.pitch {
+  position: relative;
+  max-width: 25em;
+  text-wrap: balance;
+  margin-top: clamp(20px, 4vh, 36px);
+  padding-top: clamp(18px, 3.4vh, 30px);
+  font-size: clamp(0.98rem, 2.2vh, 1.16rem);
+  font-weight: 500;
+  color: rgb(248 245 238 / 0.88);
+}
+
+.pitch::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40px;
+  height: 1px;
+  background: var(--gold);
+}
+
+.hero-start {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin-top: clamp(20px, 4.6vh, 42px);
+}
+
+.hero-start .button {
+  min-height: 52px;
+  padding-inline: 28px;
+  font-size: 1rem;
+}
+
+.scroll-hint {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+
+.scroll-hint::after {
+  content: '';
+  width: 1px;
+  height: 46px;
+  background: linear-gradient(to bottom, var(--gold-light) 50%, rgb(248 245 238 / 0.25) 0) 0 0 / 1px 200%;
+  animation: run-down 2.2s 1.4s ease-in-out 4;
+}
+
+.hero > *,
+.scroll-hint {
+  animation: come-in 0.7s 0.08s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.hero > h1 {
+  animation-delay: 0s;
+}
+
+.hero > .hero-start {
+  animation-delay: 0.16s;
+}
+
+@keyframes run-down {
+  from {
+    background-position: 0 100%;
+  }
+}
+
+@keyframes come-in {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+/* --- The end of the walk, seen from above. --ending runs from 0 to 1. --- */
+.is-ending .walk-canvas > div {
+  filter: blur(calc(0.02px + var(--ending) * 4.5px)) brightness(calc(1 - var(--ending) * var(--dim)));
+  /* Keeps the soft edges of the blur outside the window */
+  scale: calc(1 + var(--ending) * 0.03);
+}
+
+.ending {
+  position: fixed;
+  inset: 62px var(--gutter) var(--nav-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ending > * {
+  pointer-events: auto;
+}
+
+/* --- Too narrow for the names of the stops at the top: they stand at the bottom, with a sign each. --- */
+@media (max-width: 1100px) {
+  :root {
+    --nav-height: 88px;
+  }
+
+  .walk-nav {
+    inset: auto 0 12px;
+    width: min(100% - 20px, 660px);
+    margin-inline: auto;
+    border: 1px solid rgb(248 245 238 / 0.16);
+    border-radius: 24px;
+    background: rgb(var(--night) / 0.8);
+  }
+
+  .walk-nav ol {
+    display: grid;
+    grid-template-columns: repeat(var(--stops), 1fr);
+    gap: 0;
+    padding: 0 6px;
+  }
+
+  .walk-nav li:first-child {
+    display: block;
+  }
+
+  .walk-nav button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    height: 60px;
+    font-size: 0.7rem;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .walk-nav button .icon {
+    display: block;
+    width: 21px;
+  }
+
+  .walk-nav button::after {
+    bottom: 5px;
+    width: 4px;
+    height: 4px;
+  }
+
+  .walk-nav [aria-current] {
+    color: var(--gold-light);
+  }
+
+  .way {
+    display: none;
+  }
+
+  .place {
+    position: static;
+    height: 38px;
+    padding: 0 15px 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 19px;
+    background: var(--glass);
+    text-shadow: none;
+  }
+
+  .scroll-hint {
+    display: none;
+  }
+}
+
+/* Too narrow for the name beside the guide: it stands below, at his feet. */
+@media (max-aspect-ratio: 7 / 5) {
+  .opening-shade {
+    /* Darkest at the left, behind the words: the guide on the right stays in the light. */
+    background:
+      linear-gradient(to top, rgb(var(--night) / 0.94) 10%, rgb(var(--night) / 0.5) 27%, rgb(var(--night) / 0) 44%),
+      radial-gradient(ellipse 78% 36% at 0 70%, rgb(var(--night) / 0.74) 30%, rgb(var(--night) / 0));
+  }
+
+  .hero {
+    top: auto;
+    bottom: calc(var(--nav-height) + 20px);
+    translate: none;
+  }
+
+  .hero h1 {
+    font-size: min(10.8vw, 7.6vh);
+  }
+
+  .pitch {
+    max-width: 19em;
+    margin-top: 16px;
+    padding-top: 14px;
+    font-size: 0.98rem;
+  }
+
+  .hero-start {
+    margin-top: 20px;
+  }
+
+  .hero-sound {
+    margin-top: 10px;
+  }
+}
+
+@media (min-aspect-ratio: 9 / 10) and (max-aspect-ratio: 7 / 5), (max-aspect-ratio: 9 / 10) and (max-height: 720px) {
+  .pitch {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    font-size: 16px;
+  }
+
+  .walk-nav [data-short] {
+    font-size: 0;
+  }
+
+  .walk-nav [data-short]::before {
+    content: attr(data-short);
+    font-size: 0.7rem;
+  }
+
+  .top-bar {
+    top: 14px;
+    gap: 8px;
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .logo {
+    height: 40px;
+  }
+
+  .brand-name {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* Ends before the guide's arm */
+  .hero .eyebrow {
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+  }
+
+  /* The name takes the room; the bar below says where one is. */
+  .place {
+    display: none;
+  }
+
+  .hero-start {
+    gap: 18px;
+  }
+
+  .hero-start .button {
+    min-height: 48px;
+    padding-inline: 22px;
+    font-size: 0.96rem;
+  }
+
+  .tour {
+    gap: 10px;
+  }
+
+  .walk-nav button {
+    font-size: 0.66rem;
+  }
+}
+
+@media (max-width: 385px) and (max-height: 600px) {
+  .hero-sound {
+    display: none;
+  }
+}
+
+@media (max-width: 385px) {
+  /* The tour starts from the button below the name. */
+  .tour-small {
+    display: none;
+  }
+
+  .walk-nav button {
+    font-size: 0.6rem;
+  }
+
+  .hero-start {
+    gap: 12px;
+  }
+
+  .hero-start .button {
+    padding-inline: 18px;
+  }
+}
+
+@media (max-height: 480px) {
+  :root {
+    --nav-height: 30px;
+    font-size: 14px;
+  }
+
+  .top-bar {
+    top: 8px;
+  }
+
+  .links {
+    margin-top: 12px;
+  }
+
+  .hero {
+    top: auto;
+    bottom: 22px;
+    translate: none;
+  }
+
+  .hero h1 {
+    font-size: 15vh;
+  }
+
+  .pitch,
+  .hero-sound,
+  .scroll-hint {
+    display: none;
+  }
+
+  .hero-start {
+    margin-top: 14px;
+  }
+
+  .hero-start .button {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 480px) and (max-width: 1100px) {
+  :root {
+    --nav-height: 58px;
+  }
+
+  .walk-nav {
+    bottom: 6px;
+  }
+
+  .walk-nav button {
+    height: 44px;
+  }
+
+  .walk-nav button .icon {
+    width: 17px;
+  }
+
+  .hero {
+    bottom: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-parts *,
+  .opening-parts *::after {
+    animation: none !important;
+  }
+}

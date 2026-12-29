@@ -1,0 +1,7 @@
+import {createRequire} from 'module';import http from 'http';import fs from 'fs';import path from 'path'
+const R='C:/Users/Shubham Shukla/OneDrive/Desktop/portfolio/campus-3d-portfolio',X=process.cwd(),pp=createRequire(R+'/x.js')('puppeteer-core')
+const srv=http.createServer((q,s)=>{const u=decodeURIComponent(q.url.split('?')[0]),f=u.startsWith('/x/')?X+u.slice(2):R+u;fs.readFile(f,(e,d)=>{if(e){s.writeHead(404);return s.end()}s.writeHead(200,{'Content-Type':{'.js':'text/javascript','.html':'text/html'}[path.extname(f)]||'application/octet-stream'});s.end(d)})}).listen(0,'127.0.0.1');await new Promise(r=>srv.once('listening',r));const PORT=srv.address().port;setTimeout(()=>{console.log('too slow');process.exit(1)},50000).unref()
+if(!fs.existsSync(process.argv[2])){console.log('no file',process.argv[2]);process.exit(1)}
+const [,,f,out,s,w=420,h=760,pose='']=process.argv,n=JSON.parse(s).length
+const b=await pp.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-extensions','--in-process-gpu']}),p=await b.newPage();p.on('console',m=>console.log(m.text().slice(0,200)));p.on('pageerror',e=>console.log(e.message))
+await p.setViewport({width:w*n,height:+h});await p.goto(`http://127.0.0.1:${PORT}/x/view.html?f=${f}&w=${w}&h=${h}&s=${encodeURIComponent(s)}&pose=${encodeURIComponent(pose)}`);await p.waitForFunction('document.title=="ok"',{timeout:25000});await p.screenshot({path:out});await b.close();srv.close()

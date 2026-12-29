@@ -1,0 +1,736 @@
+/* What the guide says, and the sheet with the details. */
+.guide {
+  position: fixed;
+  z-index: 1;
+  inset: auto 0 0;
+  pointer-events: none;
+}
+
+/* His words, like the subtitles of a film: at the foot of the picture, on nothing but a soft shade */
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 90px var(--gutter) calc(var(--nav-height) - 8px);
+  background: radial-gradient(ellipse 62% 100% at 50% 100%, rgb(var(--night) / 0.78), rgb(var(--night) / 0.46) 48%, rgb(var(--night) / 0));
+  text-align: center;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    visibility 0s 0.25s;
+}
+
+/* A moment later than his arrival, so that passing by quickly shows nothing */
+.caption.is-open {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.4s 0.18s;
+}
+
+.spoken {
+  font-size: clamp(1.12rem, 2.9vh, 1.4rem);
+  font-weight: 350;
+  line-height: 1.35;
+  text-wrap: balance;
+  text-shadow: 0 1px 10px rgb(var(--night) / 0.7);
+}
+
+/* Word by word, as he speaks them */
+.spoken span,
+.replies {
+  animation: word 0.4s ease-out var(--at) backwards;
+}
+
+@keyframes word {
+  from {
+    opacity: 0;
+  }
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.replies {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.replies .button {
+  min-height: 42px;
+  padding-inline: 20px;
+  font-size: 0.9rem;
+}
+
+.caption:not(.is-open) .button {
+  pointer-events: none;
+}
+
+.mark {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  margin-top: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mark .solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+
+.is-on-sign {
+  cursor: pointer;
+}
+
+/* --- The sheet --- */
+.has-panel {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(600px, 100vw);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  translate: 40px 0;
+  opacity: 0;
+  transition:
+    translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.2s,
+    display 0.28s allow-discrete,
+    overlay 0.28s allow-discrete;
+}
+
+.panel[open] {
+  translate: 0 0;
+  opacity: 1;
+}
+
+@starting-style {
+  .panel[open] {
+    translate: 40px 0;
+    opacity: 0;
+  }
+}
+
+.panel::backdrop {
+  background: rgb(8 11 15 / 0.5);
+}
+
+.panel-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-left: 1px solid var(--line);
+  background: #0d121d;
+}
+
+.panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 26px 18px 38px;
+}
+
+.panel h2 {
+  font-family: var(--display);
+  font-size: clamp(1.3rem, 2.5vw, 1.8rem);
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.panel-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+
+.panel-close:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.panel-close svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 38px 40px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: rgb(255 255 255 / 0.88);
+  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+}
+
+.panel-body:focus-visible {
+  outline-offset: -3px;
+}
+
+.panel .lead {
+  font-size: 1.16rem;
+  line-height: 1.5;
+}
+
+.panel .lead + .lead {
+  margin-top: 0.9em;
+}
+
+.panel h3,
+.panel h4 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.panel h3 {
+  font-family: var(--display);
+  font-size: 1.08rem;
+  line-height: 1.32;
+}
+
+.panel h4 {
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+
+.entry {
+  padding-block: 26px 30px;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  scroll-margin-top: 0;
+}
+
+.entry:first-child {
+  padding-top: 6px;
+  border-top: 0;
+}
+
+.entry > p {
+  margin-top: 8px;
+}
+
+.panel .did {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.did li {
+  position: relative;
+  padding-left: 20px;
+}
+
+.did li::before {
+  content: '';
+  position: absolute;
+  top: 0.62em;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.project h4,
+.skill-group h4 {
+  margin-top: 22px;
+  color: var(--gold);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.project .when {
+  color: rgb(255 255 255 / 0.72);
+}
+
+.project > h4 + p,
+.panel .project .did {
+  margin-top: 8px;
+}
+
+.project .result {
+  color: #fff;
+  font-weight: 500;
+}
+
+.skill-group:first-child h4 {
+  margin-top: 6px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.chips li {
+  padding: 5px 14px 6px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.05);
+  color: #fff;
+  font-size: 0.94rem;
+}
+
+.project .links {
+  margin-top: 22px;
+}
+
+.panel .when,
+.panel .note {
+  margin-top: 4px;
+  color: var(--gold);
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .note {
+  color: #fff;
+}
+
+.facts {
+  margin-top: 28px;
+}
+
+.facts:first-child {
+  margin-top: 0;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 10.5em 1fr;
+  gap: 4px 20px;
+  padding-block: 13px 11px;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+}
+
+.facts:first-child > div:first-child {
+  border-top: 0;
+}
+
+.facts dt {
+  color: var(--gold);
+  font-weight: 450;
+}
+
+.panel .links,
+.panel .onward {
+  gap: 10px 12px;
+  margin-top: 18px;
+}
+
+.panel .onward {
+  margin-top: 28px;
+}
+
+.panel .facts + .links {
+  margin-top: 26px;
+}
+
+/* The certificates, as they hang at the canteen */
+.menu {
+  padding: 10px 26px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgb(248 245 238 / 0.04);
+}
+
+.menu article {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 18px;
+  padding-block: 20px 24px;
+}
+
+.menu article + article {
+  border-top: 1px solid var(--line);
+}
+
+.menu h3 {
+  grid-column: 1 / -1;
+  color: #f7f1e0;
+}
+
+.menu .when {
+  margin: 0;
+  text-align: right;
+}
+
+.menu .links {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+
+/* --- Ways to get in touch: in the panel, and below the last headline --- */
+.reach-main,
+.reach-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.reach-line {
+  font-size: 1.16rem;
+  line-height: 1.45;
+}
+
+.reach-main {
+  margin-top: 24px;
+}
+
+.reach-ways {
+  gap: 6px 26px;
+  margin-top: 20px;
+}
+
+.way-out {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  color: #fff;
+  font-weight: 450;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+  transition:
+    color 0.2s,
+    text-decoration-color 0.2s;
+}
+
+.way-out .mark,
+.address .mark {
+  color: var(--gold);
+}
+
+.way-out:hover {
+  color: var(--gold-light);
+  text-decoration-color: currentColor;
+}
+
+.way-out:active {
+  color: var(--gold);
+}
+
+.address {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 450;
+}
+
+.address > span:first-child {
+  user-select: all;
+}
+
+.address button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.address button:hover .mark {
+  color: #fff;
+}
+
+.address button:active .mark {
+  scale: 0.88;
+}
+
+.copied {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  right: -8px;
+  color: var(--gold-light);
+  font-size: 0.88rem;
+}
+
+/* --- For the keyboard: the way to the text without the walk --- */
+.quick-read {
+  position: fixed;
+  z-index: 3;
+  top: 72px;
+  left: var(--gutter);
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0b0f19;
+}
+
+.quick-read:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.quick-read button {
+  width: 100%;
+  min-height: 40px;
+  padding: 3px 16px 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quick-read button:hover,
+.quick-read button:focus-visible {
+  background: rgb(255 255 255 / 0.12);
+}
+
+@media (max-width: 760px) {
+  .panel {
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 86dvh;
+    translate: 0 48px;
+  }
+
+  .panel[open] {
+    display: flex;
+  }
+
+  @starting-style {
+    .panel[open] {
+      translate: 0 48px;
+    }
+  }
+
+  .panel-sheet {
+    width: 100%;
+    height: auto;
+    border: solid var(--line);
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    overflow: hidden;
+  }
+
+  .panel header {
+    padding: 18px 16px 12px 22px;
+  }
+
+  .panel-body {
+    padding: 4px 22px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .facts > div {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 480px) {
+  .panel header {
+    padding-block: 12px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spoken span,
+  .replies {
+    animation: none;
+  }
+
+  .panel,
+  .panel[open] {
+    translate: none;
+    transition: none !important;
+  }
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(to bottom, #6f8fb8, #f0c9a0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s 0.1s;
+  /* Behind the last lines it is as dim as the picture. */
+  filter: brightness(calc(1 - var(--ending, 0) * 0.55));
+}
+
+.veil.is-day {
+  background: linear-gradient(to bottom, #6ea3dc, #d5e4f0);
+}
+
+.veil.is-evening {
+  background: linear-gradient(to bottom, #070c1a, #1b2740);
+}
+
+.veil.is-on {
+  opacity: 1;
+  transition: opacity 0.15s;
+}
+
+/* --- The last picture: a headline like the name at the gate, and the ways to get in touch --- */
+.ending h2 {
+  margin-top: clamp(12px, 2.6vh, 24px);
+  font-family: var(--display);
+  font-size: min(5vw, 9.4vh);
+  font-weight: 400;
+  line-height: 1.14;
+  text-wrap: balance;
+}
+
+.ending h2 .accent {
+  display: block;
+}
+
+.ending .reach {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ending .reach-line {
+  max-width: 34em;
+  margin-top: clamp(12px, 3vh, 26px);
+  font-size: clamp(1.05rem, 2.6vh, 1.4rem);
+  font-weight: 450;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.65);
+}
+
+.ending .reach-main {
+  justify-content: center;
+  gap: 12px 20px;
+  margin-top: clamp(14px, 3.6vh, 32px);
+}
+
+.ending .reach-main .button {
+  min-height: clamp(46px, 7vh, 54px);
+  padding-inline: 28px;
+  font-size: 1rem;
+}
+
+.ending .reach-ways {
+  font-size: clamp(1rem, 2.2vh, 1.18rem);
+  justify-content: center;
+  margin-top: clamp(8px, 2vh, 18px);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.75);
+}
+
+.ending-foot {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: clamp(4px, 1.6vh, 16px);
+  font-size: 0.95rem;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.75);
+}
+
+.ending-foot button,
+.ending-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 2px 4px 0;
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 0.86);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.4);
+  text-underline-offset: 5px;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+.ending-foot button:hover,
+.ending-foot a:hover {
+  color: var(--gold-light);
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 760px) {
+  .ending h2 {
+    font-size: min(9.8vw, 6.6vh);
+  }
+
+  .ending .reach-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .ending .reach-ways {
+    gap: 0 24px;
+    max-width: 330px;
+  }
+
+  .menu {
+    padding-inline: 18px;
+  }
+}
+
+@media (max-height: 480px) {
+  .ending .reach-main .button {
+    min-height: 44px;
+  }
+
+  .ending .reach-ways,
+  .ending-foot {
+    margin-top: 0;
+  }
+}

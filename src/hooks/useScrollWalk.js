@@ -1,0 +1,147 @@
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import Lenis from 'lenis'
+import { useCallback, useEffect, useRef } from 'react'
+import { pageLength, scrollOf, stops, totalLength, walkOf } from '../data/route'
+import { useWalk } from '../store/useWalk'
+
+gsap.registerPlugin(ScrollTrigger)
+
+const KEY = 'walk-progress'
+
+// The tour: a calm walk from stop to stop, with time to read at each.
+const PACE = 0.42 // screens a second
+const PAUSE = 5.5 // seconds
+const LONGEST = 130 // ms from one picture to the next that the walk makes up for
+const OPENING = 0.4 // screens of scrolling in which the name leaves the picture
+const SIGNS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] // the visitor wants to walk alone again
+// Sets off and arrives gently, with an even pace in between
+const gently = (t) => {
+  const e = 0.18
+  const whole = 1 - e
+  return t < e ? (t * t) / (2 * e * whole) : t > 1 - e ? 1 - (1 - t) ** 2 / (2 * e * whole) : (t - e / 2) / whole
+}
+
+function savedProgress() {
+  try {
+    return performance.getEntriesByType('navigation')[0]?.type === 'navigate' ? 0 : Number(sessionStorage.getItem(KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
+export function useScrollWalk(trackRef, reducedMotion) {
+  const lenisRef = useRef(null)
+
+  useEffect(() => {
+    const setProgress = (scroll) => {
+      useWalk.setState({ progress: walkOf(scroll), opened: Math.min(1, (scroll * pageLength) / OPENING) })
+      if (scroll) document.documentElement.classList.remove('is-back') // see first.jsx
+    }
+
+    // A reload or the back button returns to the same spot. The browser's own attempt can come before the page has its full height.
+    history.scrollRestoration = 'manual'
+    const track = trackRef.current
+    const saved = savedProgress()
+    if (saved && !window.scrollY) window.scrollTo(0, track.offsetTop + scrollOf(saved) * (track.offsetHeight - window.innerHeight))
+    const save = () => {
+      try {
+        sessionStorage.setItem(KEY, useWalk.getState().progress)
+      } catch {
+        // Storage can be switched off; the walk then starts at the gate.
+      }
+    }
+    window.addEventListener('pagehide', save)
+
+    const trigger = ScrollTrigger.create({
+      trigger: track,
+      start: 'top top',
+      end: 'bottom bottom',
+      onUpdate: (self) => setProgress(self.progress),
+      onRefresh: (self) => setProgress(self.progress),
+    })
+
+    if (reducedMotion) {
+      return () => {
+        window.removeEventListener('pagehide', save)
+        trigger.kill()
+      }
+    }
+
+    // A turn of the wheel is a few steps at an easy pace.
+    const lenis = new Lenis({ lerp: 0.07, wheelMultiplier: 0.75 })
+    lenisRef.current = lenis
+    lenis.on('scroll', ScrollTrigger.update)
+    // The walk has a clock of its own. Pictures come at slightly uneven times, and steps as uneven as those look like
+    // stumbling; so the clock takes even steps that follow the real ones. After a long gap it goes on where it was
+    // instead of leaping ahead.
+    let clock = 0
+    let step = 1000 / 60
+    const tick = (time, delta) => {
+      step += (Math.min(delta, LONGEST) - step) * 0.2
+      clock += step
+      lenis.raf(clock)
+    }
+    gsap.ticker.add(tick)
+    gsap.ticker.lagSmoothing(0)
+
+    return () => {
+      window.removeEventListener('pagehide', save)
+      gsap.ticker.remove(tick)
+      lenis.destroy()
+      lenisRef.current = null
+      trigger.kill()
+    }
+  }, [trackRef, reducedMotion])
+
+  const goTo = useCallback(
+    (progress, { atOnce = false, ...how } = {}) => {
+      const track = trackRef.current
+      const top = track.offsetTop + scrollOf(progress) * (track.offsetHeight - window.innerHeight)
+      if (lenisRef.current) lenisRef.current.scrollTo(top, atOnce ? { immediate: true, force: true } : { duration: 2.2, ...how })
+      else window.scrollTo(0, top)
+    },
+    [trackRef],
+  )
+
+  const halt = useRef(null)
+  const tour = useCallback(
+    (on) => {
+      halt.current?.()
+      if (!on || !lenisRef.current) return
+      let timer
+      const end = (e) => {
+        // Keys that only move the focus leave the tour running, its own button pauses it by itself, and the one for the sound has nothing to do with it.
+        if (['Tab', 'Shift'].includes(e?.key) || (e && e.type !== 'wheel' && e.target.closest?.('[data-tour]'))) return
+        clearTimeout(timer)
+        reading.disconnect()
+        for (const sign of SIGNS) window.removeEventListener(sign, end, true)
+        halt.current = null
+        // Stands still where it is; a turn of the wheel then carries on from there.
+        lenisRef.current?.scrollTo(window.scrollY, { immediate: true, force: true })
+        useWalk.setState({ touring: false })
+      }
+      const next = () => {
+        const { progress } = useWalk.getState()
+        const stop = stops.find(({ at }) => at > progress + 0.002)
+        if (!stop) return end()
+        goTo(stop.at, {
+          duration: Math.max(3, ((stop.at - progress) * totalLength) / PACE),
+          easing: gently,
+          onComplete: () => (timer = setTimeout(next, PAUSE * 1000)),
+        })
+      }
+      // Nor does it go on behind a panel that is open.
+      const reading = new MutationObserver(() => document.documentElement.classList.contains('has-panel') && end())
+      reading.observe(document.documentElement, { attributeFilter: ['class'] })
+      halt.current = end
+      for (const sign of SIGNS) window.addEventListener(sign, end, { capture: true, passive: true })
+      useWalk.setState({ touring: true })
+      next()
+    },
+    [goTo],
+  )
+  useEffect(() => () => halt.current?.(), [reducedMotion])
+
+  return { goTo, tour }
+}
