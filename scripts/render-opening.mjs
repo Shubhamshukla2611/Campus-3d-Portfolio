@@ -1,6 +1,6 @@
 // Renders the first steps of the walk, from the gate to the first board, out of the 3D campus itself. The page shows them
 // until the campus stands: a still at the gate, and a short film that follows the scrolling (src/components/ui/Opening.jsx).
-// Usage: npm run dev, then npm run assets:opening [wide|tall] (needs Chrome and ffmpeg). Run it again whenever the
+// Usage: npm run dev, then npm run assets:opening [wide|tall] [first picture to draw] (needs Chrome and ffmpeg). Run it again whenever the
 // campus, the guide or the light at the gate changes.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -84,6 +84,9 @@ for (const [name, { width, height, kept }] of Object.entries(FILM.shapes)) {
   await go(start * gap, 40)
   for (let i = start; i < kept; i++) {
     if (i) await go(i * gap, BETWEEN, gap)
+    // The graphics driver can give up on the way. The page recovers, but until then its picture is empty.
+    const there = await page.evaluate(() => document.querySelector('.walk-canvas').classList.contains('is-ready'))
+    if (!there) throw new Error(`The campus was gone at picture ${i}. Go on from there: npm run assets:opening ${name} ${Math.max(0, i - 1)}`)
     if (i >= +from) writeFileSync(join(frames, `${String(i).padStart(3, '0')}.png`), await page.screenshot({ type: 'png', optimizeForSpeed: true }))
     if (i % 20 === 0) console.log(name, i, 'of', kept)
   }

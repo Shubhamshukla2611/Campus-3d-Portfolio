@@ -26,6 +26,33 @@ function fetchEarly() {
   }
 }
 
+// What LinkedIn, WhatsApp and others show when the page is shared. They want full addresses, so on Vercel the page gets the
+// one of the live site. Any other host: SITE_URL=https://... npm run build
+function sharePreview() {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  const site = (process.env.SITE_URL ?? (host ? `https://${host}` : '')).replace(/\/$/, '')
+  const about = {
+    'og:type': 'website',
+    'og:site_name': 'Shubham Shukla',
+    'og:title': 'Shubham Shukla | AI Engineer',
+    'og:description': 'Walk through a 3D campus and see my work: LLM, RAG, agentic AI and computer vision systems.',
+    'og:image': `${site}/preview.jpg`,
+    'og:image:type': 'image/jpeg',
+    'og:image:width': '1200',
+    'og:image:height': '630',
+    'og:image:alt': 'Shubham Shukla, AI Engineer, in front of the main gate of a 3D university campus at dusk',
+    ...(site && { 'og:url': `${site}/` }),
+  }
+  return {
+    name: 'share-preview',
+    transformIndexHtml: () => [
+      ...Object.entries(about).map(([property, content]) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' })),
+      { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' }, injectTo: 'head' },
+      ...(site ? [{ tag: 'link', attrs: { rel: 'canonical', href: `${site}/` }, injectTo: 'head' }] : []),
+    ],
+  }
+}
+
 // Writes the page as it looks on arrival into index.html, see src/first.jsx.
 function drawFirst() {
   let base = '/'
@@ -69,5 +96,5 @@ function drawFirst() {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), fetchEarly(), drawFirst()],
+  plugins: [react(), sharePreview(), fetchEarly(), drawFirst()],
 })

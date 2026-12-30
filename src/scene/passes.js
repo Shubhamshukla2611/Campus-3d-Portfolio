@@ -39,6 +39,18 @@ export function lighten(pass) {
     pass.configuration.transparencyAware = true
     configureTransparencyTarget.call(pass)
     pass.configuration.transparencyAware = transparencyAware
+    // three.js keeps the depth in its old size if nothing was drawn there since the size last changed, and then nothing can
+    // be drawn there at all. So the depth is made anew with every change.
+    const target = pass.transparencyRenderTargetDWTrue
+    const { setSize } = target
+    target.setSize = (width, height) => {
+      const { depthTexture } = target
+      if (depthTexture.image.width !== width || depthTexture.image.height !== height) {
+        Object.assign(depthTexture.image, { width, height })
+        depthTexture.dispose()
+      }
+      setSize.call(target, width, height)
+    }
   }
   pass.configureTransparencyTarget = () => {
     if (!pass.configuration.transparencyAware) return
