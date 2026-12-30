@@ -2,7 +2,7 @@
 
 The portfolio of **Shubham Shukla, AI Engineer**, as a walk through a 3D model of my university campus, GGSIPU in Dwarka, New Delhi. You scroll, and my avatar leads you from the main gate to the sports ground. My profile, skills, projects and certificates stand on boards along the way.
 
-<!-- Live site: put the address here once it is deployed, for example **[Open the live site](https://your-domain)** -->
+**Live site: [shubhamshukla.me](https://shubhamshukla.me)**
 
 ![The avatar walking through the main gate into the campus](docs/walk.webp)
 
@@ -56,31 +56,6 @@ The portfolio of **Shubham Shukla, AI Engineer**, as a walk through a 3D model o
 
 **It is sharpest when you stop.** Resolution drops a little while you move and rises when you stop.
 
-## Run it yourself
-
-You need Node.js 20.19 or later in version 20, or 22.12 or later.
-
-```bash
-git clone https://github.com/Shubhamshukla2611/Campus-3d-Portfolio.git
-cd Campus-3d-Portfolio
-npm install
-npm run dev
-```
-
-Then open http://localhost:5173.
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Starts the development server |
-| `npm run build` | Builds the site into `dist` |
-| `npm run preview` | Serves the finished build |
-| `npm run lint` | Checks the code |
-| `npm run assets:textures` | Downloads the textures again |
-| `npm run assets:trees` | Generates the tree models again (needs Chrome) |
-| `npm run assets:opening` | Records the opening film again (needs the development server, Chrome and ffmpeg) |
-
-On Vercel no settings are needed. On another host, build with `SITE_URL=https://your-domain npm run build`, so that shared links show their preview picture.
-
 ## Where things are
 
 ```text
@@ -109,4 +84,4 @@ This is a personal student project and not an official website of Guru Gobind Si
 
 ## Contact
 
-[Email](mailto:shubhamshu382@gmail.com) · [LinkedIn](https://www.linkedin.com/in/shubham-shukla-7839b1325/) · [GitHub](https://github.com/Shubhamshukla2611)
+[Website](https://shubhamshukla.me) · [Email](mailto:shubhamshu382@gmail.com) · [LinkedIn](https://www.linkedin.com/in/shubham-shukla-7839b1325/) · [GitHub](https://github.com/Shubhamshukla2611)
