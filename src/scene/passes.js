@@ -3,7 +3,6 @@ import { Frustum, Matrix4, Quaternion, Vector2, Vector3 } from 'three'
 import { useWalk } from '../store/useWalk'
 import { guideShadow } from './lamps'
 import { lifeTime } from './life'
-import { phone } from './shaders'
 
 // The contact shadows (N8AO) leave out what is covered by glass, water and glows. For that the library goes through the
 // whole campus four times and draws it twice more for every picture. Here only see-through things that are in view are
@@ -157,7 +156,7 @@ export function resizable(composer, gather) {
 const AHEAD = 3
 const NEARBY = 0.4 // what a metre onward takes away at the edges, as a share of the picture
 const WIDEST = 0.2
-const FAR = phone ? 2.5 : 1.5 // metres walked during one picture; more is a leap, and is drawn at once
+const FAR = 1.5 // metres walked during one picture; more is a leap, and is drawn at once
 const CALL = 1500 // what drawing one more shape costs, in triangles
 const FIRST = 0.5 // share of the shapes that is drawn in the first part
 
@@ -234,7 +233,24 @@ function inParts(composer, gather, finish) {
     // The library uses the entries of its list again.
     rest.opaque = items.slice(n).map((item) => ({ ...item }))
     rest.transparent = transparent.map((item) => ({ ...item }))
+    let i = 0
+    for (const list of [rest.opaque, rest.transparent]) for (const { object } of list) (places[i++] ??= new Matrix4()).copy(object.matrixWorld)
     transparent.splice(0, Infinity)
+  }
+  // What moves by itself, such as the wings of the gate, has gone on since the first part. It is drawn where it was then,
+  // or half of it would be ahead of the other half: the writing on the gate would lie behind its own cloth.
+  const places = []
+  const asBegun = (render) => {
+    const moved = []
+    let i = 0
+    for (const list of [rest.opaque, rest.transparent]) for (const { object } of list) {
+      const place = places[i++]
+      if (object.matrixWorld.equals(place)) continue
+      moved.push([object, object.matrixWorld.clone()])
+      object.matrixWorld.copy(place)
+    }
+    render()
+    for (const [object, now] of moved.reverse()) object.matrixWorld.copy(now)
   }
   const others = ({ opaque, transparent }) => {
     opaque.splice(0, Infinity, ...rest.opaque)
@@ -298,7 +314,7 @@ function inParts(composer, gather, finish) {
       } else {
         take(held)
         lifeTime.value = then.life
-        if (part === 1) draw(delta, others, false)
+        if (part === 1) asBegun(() => draw(delta, others, false))
       }
       gather.onward = live
       if (part === 2) {

@@ -1,24 +1,21 @@
 import { Canvas } from '@react-three/fiber'
 import { useState } from 'react'
-import { CustomToneMapping, WebGLRenderer } from 'three'
+import { CustomToneMapping } from 'three'
 import { useWalk } from '../store/useWalk'
 import { Campus } from './Campus'
 import { Effects } from './Effects'
-import { page, phone } from './shaders'
+import { phone } from './shaders'
+import { Sharpness } from './Sharpness'
 
 // Pixels of the page to one of the screen's own measure. The same on the way as at rest: another size makes the browser wait
-// for the graphics card, and is seen. What is saved for speed is saved in Effects.jsx.
-const FINE = phone ? [1, 1.5] : [1, 1.25]
-
-function createRenderer(props) {
-  const gl = new WebGLRenderer({ ...props, antialias: false, powerPreference: 'high-performance' })
-  page.plain = phone && !gl.extensions.has('EXT_color_buffer_float') && !gl.extensions.has('EXT_color_buffer_half_float')
-  gl.toneMapping = CustomToneMapping
-  return gl
-}
+// for the graphics card, and is seen.
+// Phones draw every picture anew, straight to the page. The way slow computers save time (see Effects.jsx), with fewer
+// pixels and the pictures before, is no quicker there, and grass and flowers get blurred on the way.
+const FINE = phone ? [1.5, 2] : [1.25] // the second for quick phones, see Sharpness.jsx
 
 export default function WalkCanvas({ reducedMotion }) {
   const [losses, setLosses] = useState(0)
+  const [level, setLevel] = useState(0)
   const ready = useWalk((s) => s.canvasReady)
   const compiled = useWalk((s) => s.compiled)
   // The graphics driver can take the canvas away, most often when memory runs out. Start again once,
@@ -45,12 +42,12 @@ export default function WalkCanvas({ reducedMotion }) {
         onCreated={watch}
         frameloop={compiled ? 'demand' : 'never'}
         shadows="percentage"
-        dpr={losses && phone ? 1 : FINE}
+        dpr={[1, losses && phone ? 1 : FINE[level]]}
         camera={{ fov: 50, near: 0.1, far: 900 }}
-        gl={createRenderer}
+        gl={{ antialias: phone, powerPreference: 'high-performance', toneMapping: CustomToneMapping }}
       >
         <Campus reducedMotion={reducedMotion} />
-        <Effects reducedMotion={reducedMotion} />
+        {phone ? <Sharpness onChange={setLevel} /> : <Effects reducedMotion={reducedMotion} />}
       </Canvas>
     </div>
   )

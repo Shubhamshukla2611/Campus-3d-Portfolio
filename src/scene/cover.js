@@ -4,6 +4,7 @@ import { Kit, place } from './kit'
 import { GROUND } from './places/ground'
 import { PASSAGE } from './places/underpass'
 import { addPlants, hash, patches, tint } from './scatter'
+import { phone } from './shaders'
 import { useWalk } from '../store/useWalk'
 
 // Grass and low growth for the whole campus. It is set out last, over a map drawn from the finished models,
@@ -50,6 +51,8 @@ const soon = (done) => {
   channel.port2.postMessage(0)
 }
 
+const WALKING = phone ? 4 : 7 // ms
+
 // Lets the page draw and respond in between, whenever a stretch of work has taken long enough.
 export function breaks() {
   let since = performance.now()
@@ -57,7 +60,7 @@ export function breaks() {
     // While someone walks there is only a little time left in every picture, and the next one comes first.
     const { resting } = useWalk.getState()
     const walking = !resting
-    if (performance.now() - since < (walking ? 7 : 14)) return
+    if (performance.now() - since < (walking ? WALKING : 14)) return
     await new Promise((done) => (walking ? requestAnimationFrame(() => soon(done)) : soon(done)))
     since = performance.now()
   }

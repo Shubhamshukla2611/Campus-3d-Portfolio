@@ -4,8 +4,6 @@ import { BufferAttribute, BufferGeometry, Group, HalfFloatType, Mesh, WebGLRende
 // is drawn before its shader is there holds up the page.
 
 export const phone = window.matchMedia('(pointer: coarse)').matches
-// plain: straight to the page, without effects. Only for phones whose graphics card cannot draw into fine pictures.
-export const page = { plain: false }
 export const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 // What the first picture has to wait for besides the campus: the shaders of the effects.
@@ -19,7 +17,7 @@ async function finished(gl, materials) {
 }
 
 // The effects draw into an offscreen target, and shaders are specific to that, so one has to be bound here too.
-export async function compile(gl, object, camera, scene = null, target = page.plain ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })) {
+export async function compile(gl, object, camera, scene = null, target = phone ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })) {
   gl.setRenderTarget(target)
   const materials = gl.compile(object, camera, scene)
   gl.setRenderTarget(null)

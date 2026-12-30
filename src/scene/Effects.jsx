@@ -9,7 +9,7 @@ import { ENOUGH, Gather } from './gather'
 import { GradeEffect } from './grade'
 import { LensEffect, lensAt } from './lens'
 import { lighten, resizable } from './passes'
-import { compileEffects, compileFlat, page, phone, waitFor } from './shaders'
+import { compileEffects, compileFlat, waitFor } from './shaders'
 import { setPixelShare } from './surface'
 import { setWaterPixels } from './water'
 
@@ -35,13 +35,9 @@ function Lens({ on }) {
 // Pixels drawn to one of the page. The rest comes from the pictures before, see gather.js, so the campus looks the same
 // walking and standing still. Standing, a few more are drawn for the face of the guide: he moves by himself, and what
 // moves gets less from the pictures before.
-// A phone is held closer, and its page has fewer pixels.
-const STANDING = phone ? 1.25 : 1.05
-// On the way as many as the graphics card manages: it begins with START and goes up while pictures come quickly. Phones begin
-// with all of them and go down if they have to: fewer are seen at once there.
-const WALKING = phone ? [0.62, 0.8, 1, STANDING] : [0.8, 0.92, STANDING]
-const START = phone ? 3 : 0
-const PARTED = phone ? 2 : 1 // the same, for pictures drawn in three parts
+const STANDING = 1.05
+// On the way as many as the graphics card manages: it begins with the first and goes up while pictures come quickly.
+const WALKING = [0.8, 0.92, STANDING]
 const QUICK = 0.0205 // seconds from one picture to the next; more than SLOW with the higher number, and it goes back for good
 const SLOW = 0.026
 const TRIAL = 40 // pictures
@@ -56,7 +52,7 @@ function Smoothing({ composer }) {
     return new Gather(camera, scene, () => (guide ??= scene.getObjectByName('guide')))
   }, [camera, scene])
   const last = useRef({ left: 0, seen: new Matrix4(), share: 0, stood: WAIT })
-  const pace = useRef({ level: START, top: WALKING.length - 1, pictures: -10, time: 0 })
+  const pace = useRef({ level: 0, top: WALKING.length - 1, pictures: -10, time: 0 })
   const gl = useThree((state) => state.gl)
   const canvasReady = useWalk((state) => state.canvasReady)
   useEffect(() => () => pass.dispose(), [pass])
@@ -80,7 +76,7 @@ function Smoothing({ composer }) {
       // From here on each picture is drawn in three parts, see inParts in passes.js. That leaves time for more pixels, which
       // make up for what a picture loses on being moved along.
       whole.slow = true
-      run.level = PARTED
+      run.level = 1
       Object.assign(run, { pictures: -10, time: 0 })
     }
     whole.parted = Boolean(whole.slow && pass.carry && !pass.untried) && !now.stood
@@ -99,11 +95,7 @@ function Smoothing({ composer }) {
   return <primitive object={pass} dispose={null} />
 }
 
-export function Effects(props) {
-  return page.plain ? null : <Passes {...props} />
-}
-
-function Passes({ reducedMotion }) {
+export function Effects({ reducedMotion }) {
   const grade = useMemo(() => new GradeEffect(), [])
   // Switched off rather than taken out: taking a pass out builds all the others again, and the walk stands still meanwhile.
   const contact = useRef(null)
@@ -129,11 +121,10 @@ function Passes({ reducedMotion }) {
   })
   return (
     <EffectComposer ref={composer} multisampling={0}>
-      {/* Phones go without what costs most and is hardly seen on a small screen. */}
-      {!phone && <N8AO ref={contact} halfRes aoRadius={1.6} distanceFalloff={1} intensity={2.4} quality="performance" />}
-      {!phone && <Lens on={!reducedMotion} />}
+      <N8AO ref={contact} halfRes aoRadius={1.6} distanceFalloff={1} intensity={2.4} quality="performance" />
+      <Lens on={!reducedMotion} />
       {/* Only what really shines glows: lamps, the sun on metal and water. Sunlit walls stay below the threshold. */}
-      {!phone && <Bloom mipmapBlur intensity={0.3} luminanceThreshold={2.4} luminanceSmoothing={0.6} />}
+      <Bloom mipmapBlur intensity={0.3} luminanceThreshold={2.4} luminanceSmoothing={0.6} />
       <primitive object={grade} dispose={null} />
       <Vignette offset={0.25} darkness={0.26} />
       <Smoothing composer={composer} />

@@ -134,7 +134,7 @@ export async function addMedian(kit, m, plants, from, to, rest) {
   addFlowers(kit, m, plants, clumps, { y: 0.1 })
 
   const sign = new Kit()
-  await await rest()
-  mapBoard(sign, m, near - 0.35, rest)
+  await rest()
+  await mapBoard(sign, m, near - 0.35, rest)
   kit.absorb(sign)
 }

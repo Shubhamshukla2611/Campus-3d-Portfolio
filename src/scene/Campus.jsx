@@ -27,7 +27,7 @@ import { createPlants } from './plants'
 import { createSkyMaterial, setSky, Sky } from './Sky'
 import { voice } from '../store/voice'
 import { carryVoice } from './voice'
-import { compile, page, pause, phone, waitFor } from './shaders'
+import { compile, pause, phone, waitFor } from './shaders'
 import { lightWater, setWaterPixels, showMirror, takeMirror, waterDisc, waterMaterial, waterTime } from './water'
 
 const sites = [...campus, { id: 'lanterns', build: buildLanterns, from: 0, to: 3 }]
@@ -90,7 +90,7 @@ const redrawShadows = ({ shadowMap }) => (shadowMap.needsUpdate = true)
 
 // Draws nothing but the given shapes, wherever they are, into a single pixel. Gives what puts the pixel away again.
 function pixel(gl, scene) {
-  const target = page.plain ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })
+  const target = phone ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })
   const camera = new OrthographicCamera(-400, 400, 400, -400, 1, 2000)
   camera.position.set(0, 900, -300)
   camera.lookAt(0, 0, -300)
@@ -162,7 +162,8 @@ function shadowKinds(gl, scene, now) {
     return result
   }
   return {
-    prepare: (camera) => clear(() => compile(gl, kinds, camera, scene)),
+    // Shadows are never drawn on the page itself, and for that the shaders would be others.
+    prepare: (camera) => clear(() => compile(gl, kinds, camera, scene, new WebGLRenderTarget(1, 1))),
     // One after the other: the first use of a shader takes a moment.
     draw: async (cancelled) => {
       const { draw, done } = pixel(gl, scene)
@@ -308,11 +309,23 @@ function warmUp({ gl, scene, list, time, invalidate }) {
       }
       draw(lumpOf(waiting, ({ material }) => texturesOf(material).every((map) => sent.has(map))), false)
       // Without effects that pixel was drawn on the page itself, so the view is redrawn before it shows.
-      if (page.plain) invalidate()
+      if (phone) invalidate()
       soon(part)
     }
     part()
   }
+  // Some places have shaders of their own, such as falling water. All of them go to the driver now, also those far away:
+  // it can take half a second for one, and whoever walks fast would be there before.
+  const shaders = async () => {
+    for (const { object } of [...queue]) {
+      if (cancelled) return
+      if (object.visible || object.userData.made) continue
+      await compile(gl, object, camera, scene)
+      object.userData.made = true
+      await pause(30)
+    }
+  }
+  setTimeout(() => shaders().catch(() => {}), 100)
   soon(next, 250)
   return () => {
     cancelled = true
@@ -481,6 +494,7 @@ function Grounds({ reducedMotion, sky, light, assets, figure, ground, pictures }
   const pointer = useRef(new Vector2())
   const look = useRef(new Vector2())
   const at = useRef(0)
+  const owed = useRef(0) // pictures since the shadows should have been drawn again
   const shaded = useRef(false)
   const flow = useRef(0)
   const compiling = useRef(false)
@@ -788,6 +802,9 @@ function Grounds({ reducedMotion, sky, light, assets, figure, ground, pictures }
     camera.rotateY(-look.current.x * 0.13 * free * (1 - aside * 0.6))
     camera.rotateX(look.current.y * 0.06 * free)
     if (free && look.current.distanceTo(pointer.current) > 0.002) invalidate()
+    // Asked for here and not only when the walk moves on: that comes just before a picture in some turns of the screen and
+    // just after it in others, and then every second turn would go without a picture.
+    if (!useWalk.getState().resting) invalidate()
 
     if (!useWalk.getState().canvasReady) requestAnimationFrame(() => useWalk.setState({ canvasReady: true }))
 
@@ -830,14 +847,21 @@ function Grounds({ reducedMotion, sky, light, assets, figure, ground, pictures }
       aimSun(sun.current, centre, light, above)
       changed = true
     }
-    if (changed) gl.shadowMap.needsUpdate = true
+    // Each time costs as much as a third of a picture. Phones leave some out on the way, and the shadows stay where they are
+    // until then.
+    owed.current = changed || owed.current ? owed.current + 1 : 0
+    if (owed.current && (!phone || !walking || owed.current > 3)) {
+      gl.shadowMap.needsUpdate = true
+      owed.current = 0
+    }
+    if (owed.current) invalidate()
     scene.getObjectByName('sky')?.position.copy(camera.position)
 
     // Water, leaves, cloth, clouds, birds and traffic keep moving while the walker stands still.
     if (reducedMotion) return
     if (walking) life.seen()
     waterTime.value = (waterTime.value + Math.min(delta, 0.1)) % 3600
-    if (page.plain) setWaterPixels(gl.domElement.height)
+    if (phone) setWaterPixels(gl.domElement.height)
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const inSight = (thing) => thing && camera.position.distanceTo(thing.centre) < (s > AIR ? 420 : thing.sight) && view.intersectsSphere(pool.set(thing.centre, thing.radius))
