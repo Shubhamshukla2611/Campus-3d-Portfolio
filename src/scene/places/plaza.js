@@ -156,6 +156,7 @@ export async function buildPlaza({ m, plants, rest }) {
   const { position, uv } = guide.attributes
   // Its ribs run along the ring, as they do along the path
   for (let i = 0; i < uv.count; i++) {
+    await rest()
     const [x, y] = [position.getX(i), position.getY(i)]
     uv.setXY(i, Math.hypot(x, y) - 4.85, (i % 97) * ((2 * Math.PI * 4.95) / 96))
   }
@@ -165,6 +166,7 @@ export async function buildPlaza({ m, plants, rest }) {
   // Rim of the round fountain
   kit.add(m.grey, new CylinderGeometry(3.7, 3.8, 0.55, 48, 1, true), place(fx, 0.27, fz))
   for (let i = 0; i < 40; i++) {
+    await rest()
     const a = (i / 40) * Math.PI * 2
     kit.box(m.basin, 0.5, 0.62, 0.62, fx + Math.sin(a) * 3.6, 0.02, fz + Math.cos(a) * 3.6, a + Math.PI / 2)
   }

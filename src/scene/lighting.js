@@ -1,5 +1,6 @@
 import { BackSide, Color, Mesh, PMREMGenerator, Scene, ShaderChunk, SphereGeometry, Vector3 } from 'three'
 import { GUIDE_CODE, LAMP_CODE, LAMP_HEAD } from './lamps'
+import { phone } from './shaders'
 
 // One set of lights for the whole campus. Every place is lit by the same sky and the same sun, whichever way
 // the walk turns; covered places are described by their roof and openings. There are three times of day: the walk
@@ -362,7 +363,7 @@ const axes = ({ from }) => {
   const right = new Vector3(0, 1, 0).cross(from).normalize()
   return [right, new Vector3().crossVectors(from, right), from]
 }
-const STEP = ((SHADOW.reach * 2) / SHADOW.size) * 146 // whole texels, about 6 m
+const STEP = ((SHADOW.reach * 2) / SHADOW.size) * (phone ? 244 : 146) // whole texels, about 6 m, on phones 10
 
 // Snaps a point to the grid of the shadow picture, so that shadow edges hold still when it moves on.
 export function snapToShadow(point, time) {

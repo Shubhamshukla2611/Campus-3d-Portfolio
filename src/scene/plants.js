@@ -345,7 +345,7 @@ export function rosetteGeometry(seed, dark, light) {
 }
 
 // Dense, many-lobed crown that reaches down to the ground, one unit tall. Rows of it make a belt of trees.
-export function thicketGeometry(seed, dark, light, count = 3700) {
+export async function thicketGeometry(seed, dark, light, rest, count = 3700) {
   const rnd = random(seed)
   const inner = depths(dark, seed, 0.03, 0.16)
   const leaves = new Leaves()
@@ -356,6 +356,7 @@ export function thicketGeometry(seed, dark, light, count = 3700) {
     lobes.push([Math.cos(a + 0.8) * 0.33, 0.22 + rnd() * 0.06, Math.sin(a + 0.8) * 0.33, 0.25 + rnd() * 0.05])
   }
   for (const [k, [x, y, z, r]] of lobes.entries()) {
+    await rest()
     const centre = new Vector3(x, y, z)
     for (let i = 0; i < count / lobes.length; i++) {
       const n = new Vector3(rnd() - 0.5, rnd() * 1.1 - 0.42, rnd() - 0.5).normalize()
@@ -396,7 +397,7 @@ export function addBelt(kit, m, plants, [x0, z0], [x1, z1], { rows = 2, away = [
 }
 
 // A banyan: bundled trunk, long limbs, curtains of hanging roots and a broad crown.
-export function banyanGeometry(seed = 31) {
+export async function banyanGeometry(rest, seed = 31) {
   const rnd = random(seed)
   const wood = []
   const tube = (points, radius, segments, taper) => {
@@ -415,6 +416,7 @@ export function banyanGeometry(seed = 31) {
     wood.push(g)
   }
   for (let i = 0; i < 15; i++) {
+    await rest()
     const a = (i / 15) * Math.PI * 2
     const r = 0.95 + rnd() * 0.35
     const twist = a + 0.7
@@ -439,6 +441,7 @@ export function banyanGeometry(seed = 31) {
     tube(points, 0.27, 12, 0.7)
   }
   for (let i = 0; i < 150; i++) {
+    await rest()
     const p = limbs[i % limbs.length].getPoint(0.2 + rnd() * 0.7)
     p.x += (rnd() - 0.5) * 0.9
     p.z += (rnd() - 0.5) * 0.9
@@ -457,6 +460,7 @@ export function banyanGeometry(seed = 31) {
   // Every limb ends inside the leaves.
   for (const limb of limbs) blobs.push({ c: limb.getPoint(0.97).add(new Vector3(0, 0.35, 0)), s: 1.55, few: true })
   for (const { c, s, few } of blobs) {
+    await rest()
     for (let i = 0; i < (few ? 420 : 900); i++) {
       const n = new Vector3(rnd() - 0.5, rnd() - 0.38, rnd() - 0.5).normalize()
       const p = c.clone().addScaledVector(n, s * (0.72 + rnd() * 0.36))
@@ -467,13 +471,14 @@ export function banyanGeometry(seed = 31) {
 }
 
 // Clothes any set of shapes in small leaves, over a solid core of the darker colour.
-export function leafCover(shapes, { count, size, dark, light, seed, gain = 1 }) {
+export async function leafCover(shapes, { count, size, dark, light, seed, gain = 1 }, rest) {
   const rnd = random(seed)
   const leaves = new Leaves()
   const core = new Color(dark).multiplyScalar(0.7)
   const faces = []
   let total = 0
   for (const g of shapes) {
+    await rest()
     const flat = g.index ? g.toNonIndexed() : g
     const p = flat.attributes.position
     for (let i = 0; i < p.count; i += 3) {
@@ -489,6 +494,7 @@ export function leafCover(shapes, { count, size, dark, light, seed, gain = 1 }) 
   }
   let k = 0
   for (let i = 0; i < count; i++) {
+    if (i % 500 === 0) await rest()
     const at = ((i + rnd()) / count) * total
     while (k < faces.length - 1 && faces[k].until < at) k++
     const { a, b, c, normal } = faces[k]
@@ -527,30 +533,14 @@ export function ashokaGeometry(seed = 51) {
 }
 
 // Shared plant shapes, built once. Between some of them it rests, so that nothing else has to wait for all.
+// The trees come from files, which may still be on their way, so they are last.
 export async function createPlants(gltfs, rest) {
-  const trees = gltfs.map((gltf) => {
-    const parts = []
-    gltf.scene.updateMatrixWorld(true)
-    gltf.scene.traverse((o) => {
-      if (!o.isMesh) return
-      const material = o.material.clone()
-      const leaf = material.alphaTest > 0
-      if (leaf) {
-        material.color.setRGB(1.25, 1.35, 0.62)
-        material.roughness = 0.75
-      }
-      weather(material, leaf ? 'foliage' : 'bark')
-      parts.push({ geometry: o.geometry, matrix: o.matrixWorld.clone(), material, leaf })
-    })
-    return parts
-  })
   // Each species: its shapes, how far height and width may differ, how far it leans (radians), and how much its
   // tone varies. Clipped plants keep the size the shears gave them, and hedges the direction they run in.
   const cut = { height: 0.03, tone: 0.7, turn: false }
   const [dark, light] = ['#3c6420', '#9db840']
   await rest()
   const plants = {
-    trees,
     lowHedge: { ...cut, tuft: { size: [0.75, 0.55], shape: bushGeometry({ count: 300, dark: '#5f7d1c', light: '#c3cf3f', size: 0.22, seed: 91 }) }, shapes: [hedgeGeometry(1.5, 0.55, 0.75, { count: 560, dark: '#5f7d1c', light: '#c3cf3f', size: 0.105 })] },
     tallHedge: { ...cut, tuft: { size: [1.1, 1.15], shape: bushGeometry({ count: 300, dark: '#2f5a20', light: '#7da43a', size: 0.2, seed: 92 }) }, shapes: [hedgeGeometry(1.5, 1.15, 1.1, { count: 640, dark: '#2f5a20', light: '#7da43a', size: 0.15, seed: 4 })] },
     medianHedge: { ...cut, tuft: { size: [0.8, 0.6], shape: bushGeometry({ count: 300, dark: '#3f7a1e', light: '#8fc443', size: 0.19, seed: 93 }) }, shapes: [hedgeGeometry(1.5, 0.6, 0.8, { count: 780, dark: '#3f7a1e', light: '#8fc443', size: 0.09, seed: 12 })] },
@@ -576,7 +566,7 @@ export async function createPlants(gltfs, rest) {
   })
   await rest()
   Object.assign(plants, {
-    thicket: { shapes: [thicketGeometry(71, '#4a8430', '#a2d052'), thicketGeometry(72, '#3c742c', '#84bf48'), thicketGeometry(73, '#5d9632', '#bfe25e')], tone: 0.7 },
+    thicket: { shapes: [await thicketGeometry(71, '#4a8430', '#a2d052', rest), await thicketGeometry(72, '#3c742c', '#84bf48', rest), await thicketGeometry(73, '#5d9632', '#bfe25e', rest)], tone: 0.7 },
     cover: {
       rough: tuftGeometry(8, '#5f7a2e', '#b4c264', { blades: 11, width: 0.009, root: 0.17 }),
       tall: tuftGeometry(27, '#6f8536', '#cfca78', { blades: 11, low: 0.16, high: 0.4, root: 0.09, width: 0.008, bend: 0.75 }),
@@ -584,6 +574,22 @@ export async function createPlants(gltfs, rest) {
       lush: tuftGeometry(19, '#3f8a12', '#79bd2a'),
       lushTall: tuftGeometry(29, '#4c9a18', '#a4d646', { blades: 10, low: 0.12, high: 0.3, root: 0.09, width: 0.008, bend: 0.7 }),
     },
+  })
+  plants.trees = (await gltfs).map((gltf) => {
+    const parts = []
+    gltf.scene.updateMatrixWorld(true)
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return
+      const material = o.material.clone()
+      const leaf = material.alphaTest > 0
+      if (leaf) {
+        material.color.setRGB(1.25, 1.35, 0.62)
+        material.roughness = 0.75
+      }
+      weather(material, leaf ? 'foliage' : 'bark')
+      parts.push({ geometry: o.geometry, matrix: o.matrixWorld.clone(), material, leaf })
+    })
+    return parts
   })
   return plants
 }

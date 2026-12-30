@@ -6,7 +6,7 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
     {
-      "source": "/(textures|models|fonts|sound)/(.*)",
+      "source": "/(textures|textures-phone|models|fonts|sound)/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
     },
     {

@@ -3,6 +3,7 @@ import {
 } from 'three'
 import { random } from './kit'
 import { patches } from './scatter'
+import { phone } from './shaders'
 import { readyWeather, weather } from './surface'
 
 // Scanned surfaces and how rough each one is on average; surface.js varies the roughness from place to place.
@@ -10,8 +11,9 @@ import { readyWeather, weather } from './surface'
 const ROUGHNESS = { asphalt: 0.9, concrete: 0.82, plaster: 0.9, grass: 0.9, bark: 0.95, wood: 0.44 }
 const KINDS = ['color', 'normal']
 
+// On a small screen half as many points will do for the relief, which is most of what has to be fetched.
 export const textureUrls = Object.fromEntries(
-  [...Object.keys(ROUGHNESS).flatMap((n) => KINDS.map((k) => `${n}-${k}`)), 'emblem'].map((name) => [name, `${import.meta.env.BASE_URL}textures/${name}.webp`]),
+  [...Object.keys(ROUGHNESS).flatMap((n) => KINDS.map((k) => `${n}-${k}`)), 'emblem'].map((name) => [name, `${import.meta.env.BASE_URL}textures${phone && name.endsWith('normal') ? '-phone' : ''}/${name}.webp`]),
 )
 
 function canvas(w, h, draw) {
@@ -133,10 +135,9 @@ function jubileeTexture() {
   return texture
 }
 
-function pavingTexture(hue, saturation, lightness) {
+async function pavingTexture(hue, saturation, lightness, rest) {
   const size = 1024
   const texture = canvas(size, size, (ctx) => {
-    const rnd = random(12)
     ctx.fillStyle = '#7d8486'
     ctx.fillRect(0, 0, size, size)
     const slab = size / 6
@@ -152,11 +153,14 @@ function pavingTexture(hue, saturation, lightness) {
         }
       }
     }
-    for (let i = 0; i < 9000; i++) {
-      ctx.fillStyle = `rgb(0 0 0 / ${rnd() * 0.05})`
-      ctx.fillRect(rnd() * size, rnd() * size, 3 + rnd() * 9, 2 + rnd() * 4)
-    }
   })
+  const ctx = texture.image.getContext('2d')
+  const rnd = random(12)
+  for (let i = 0; i < 9000; i++) {
+    if (i % 500 === 0) await rest()
+    ctx.fillStyle = `rgb(0 0 0 / ${rnd() * 0.05})`
+    ctx.fillRect(rnd() * size, rnd() * size, 3 + rnd() * 9, 2 + rnd() * 4)
+  }
   texture.colorSpace = SRGBColorSpace
   texture.wrapS = texture.wrapT = RepeatWrapping
   texture.repeat.set(1 / 4.8, 1 / 4.8)
@@ -399,13 +403,13 @@ export async function createMaterials(textures, rest) {
   textures.emblem.anisotropy = 8
   // Drawing these takes a while, so the page goes on in between.
   const drawn = {}
-  const draw = { brick: brickTexture, paving: () => pavingTexture(200, 9, 66), rosePaving: () => pavingTexture(8, 9, 58), tactile: tactileTexture, veined: veinedTexture, peeling: peelingTexture, jubilee: jubileeTexture }
+  const draw = { brick: brickTexture, paving: () => pavingTexture(200, 9, 66, rest), rosePaving: () => pavingTexture(8, 9, 58, rest), tactile: tactileTexture, veined: veinedTexture, peeling: peelingTexture, jubilee: jubileeTexture }
   for (const [name, make] of Object.entries(draw)) {
     await rest()
-    drawn[name] = make()
+    drawn[name] = await make()
   }
   await rest()
-  readyWeather()
+  await readyWeather(rest)
   await rest()
   const { brick } = drawn
   const foliage = (extra = {}) => Object.assign(new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.62, ...extra }), { defines: { STANDARD: '', LEAF: '' } }) // LEAF: see lighting.js

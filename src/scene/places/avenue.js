@@ -24,7 +24,7 @@ export async function buildAvenue({ m, plants, rest }) {
   edge(kit, m, [[-7, from], [-7, to]], 0.5)
   edge(kit, m, [[7, to], [7, from]], 0.5)
   await rest()
-  addMedian(kit, m, plants, -23.8, -65.6)
+  await addMedian(kit, m, plants, -23.8, -65.6, rest)
   await rest()
   addHedge(kit, m, plants.lowHedge, -7.7, from - 1, -7.7, to)
   addHedge(kit, m, plants.lowHedge, 7.7, from - 1, 7.7, to)
@@ -44,6 +44,7 @@ export async function buildAvenue({ m, plants, rest }) {
   addPlants(kit, m.leafDense, plants.bush, bushes.map(([x, z, s]) => place(x, 0, z, z, [s, s * 0.95, s])))
   await rest()
   for (let i = 0; i < 5; i++) {
+    await rest()
     lampPost(kit, m, -10.1, -26.5 - i * 10.4, 1)
     lampPost(kit, m, 8.7, -26.5 - i * 10.4, -1)
   }
@@ -51,6 +52,6 @@ export async function buildAvenue({ m, plants, rest }) {
   await rest()
   addBoard(kit, m, 'about')
   await rest()
-  campusBlock(kit, m, { x: -27, z: -46, length: 40, depth: 14, facing: Math.PI / 2 })
+  await campusBlock(kit, m, { x: -27, z: -46, length: 40, depth: 14, facing: Math.PI / 2 }, rest)
   return kit.finishSlowly(rest)
 }

@@ -96,13 +96,14 @@ function portal(kit, m, plants) {
   }
 }
 
-function lowBridge(kit, m, plants, font) {
+async function lowBridge(kit, m, plants, font, rest) {
   const z = -308
   kit.box(m.concrete, 96, 1, 7, 0, 3.7, z)
   for (const s of [-1, 1]) {
+    await rest()
     kit.box(m.white, 96, 0.9, 0.25, 0, 4.7, z + s * 3.4)
   }
-  buildUnderpass(kit, m, plants, font)
+  await buildUnderpass(kit, m, plants, font, rest)
 }
 
 export async function buildWisdom({ m, plants, font, rest }) {
@@ -120,8 +121,11 @@ export async function buildWisdom({ m, plants, font, rest }) {
   kit.cylinder(m.step, 5.15, 0.12, tx, 0.5, tz, { sides: 48 })
   kit.cylinder(m.concrete, 2.6, 0.45, tx, 0.6, tz, { sides: 32 })
   await rest()
-  const banyan = banyanGeometry()
-  for (const g of banyan.wood) kit.add(m.bark, g, place(tx, 0, tz))
+  const banyan = await banyanGeometry(rest)
+  for (const g of banyan.wood) {
+    await rest()
+    kit.add(m.bark, g, place(tx, 0, tz))
+  }
   addPlants(kit, m.leafDense, { shapes: [banyan.crown], tone: 0, turn: false }, [place(tx, 0, tz)])
   await rest()
   addBoard(kit, m, 'learning')
@@ -134,7 +138,7 @@ export async function buildWisdom({ m, plants, font, rest }) {
   await rest()
   portal(kit, m, plants)
   await rest()
-  lowBridge(kit, m, plants, font)
+  await lowBridge(kit, m, plants, font, rest)
 
   await rest()
   addHedge(kit, m, plants.lowHedge, 4.5, -243, 4.5, -264.6)
@@ -147,7 +151,10 @@ export async function buildWisdom({ m, plants, font, rest }) {
   await rest()
   addPlants(kit, m.leafDense, plants.bush, [[-7, -274.6, 1], [-9.8, -276, 1.2], [7.4, -265.4, 1], [8.2, -274.8, 1.1], [9.6, -259.2, 0.9], [14.4, -260.4, 1.1], [15.6, -254.8, 0.8]].map(([x, z, s]) => place(x, 0, z, x, s)))
   // Three seats in a row on both sides, only after the crossing; nothing stands in front of the Wisdom Tree
-  for (const z of [-276.4, -279, -281.6]) for (const s of [-1, 1]) addLoopBench(kit, m, s * 3.25, z, (-s * Math.PI) / 2)
+  for (const z of [-276.4, -279, -281.6]) for (const s of [-1, 1]) {
+    await rest()
+    addLoopBench(kit, m, s * 3.25, z, (-s * Math.PI) / 2)
+  }
   lampPost(kit, m, 5.6, -266, -1)
   lampPost(kit, m, -5.4, -274, 1)
   return kit.finishSlowly(rest)

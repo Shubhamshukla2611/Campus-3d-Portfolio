@@ -67,7 +67,7 @@ function lotus(kit, m, y) {
 const BASIN = 0.67 // height of the water
 const JETS = 8
 const JET_RING = 2.95
-function basin(m) {
+async function basin(m, rest) {
   const Z = FOUNTAIN_Z
   const centre = new Kit()
   centre.cylinder(m.stone, 2.4, 0.9, 0, 0.3, Z, { top: 1.7, sides: 24 })
@@ -75,7 +75,9 @@ function basin(m) {
   lotus(centre, m, 1.35)
   const foam = []
   const turn = Math.PI / JETS
+  await rest()
   for (let i = 0; i < JETS; i++) {
+    await rest()
     const a = turn + (i / JETS) * Math.PI * 2
     const [x, z] = [Math.sin(a) * JET_RING, Z + Math.cos(a) * JET_RING]
     centre.cylinder(m.brown, 0.03, 0.1, x, BASIN - 0.07, z, { sides: 8 })
@@ -129,13 +131,14 @@ function boardTexture() {
   })
 }
 
-function turningBoard(kit, m) {
+async function turningBoard(kit, m, rest) {
   const { x, y, z, wide, high, slats, thick } = BOARD
   // The box the slats turn in
   const depth = 0.72
   const middle = x - 0.12
   kit.box(m.brown, 0.1, high + 0.16, wide + 0.2, x - 0.45, y - high / 2 - 0.08, z)
   for (const s of [-1, 1]) {
+    await rest()
     kit.box(m.brown, depth, 0.1, wide + 0.3, middle, y + s * (high / 2 + 0.07) - 0.05, z)
     kit.box(m.brown, depth, high + 0.24, 0.12, middle, y - high / 2 - 0.12, z + s * (wide / 2 + 0.09))
   }
@@ -143,11 +146,13 @@ function turningBoard(kit, m) {
   // Lamps on short arms light it from above at night.
   const top = y + high / 2 + 0.12
   for (const s of [-1, 0, 1]) {
+    await rest()
     const at = z + s * 2.9
     kit.strut(m.black, [x + 0.1, top, at], [x + 0.45, top + 0.5, at], 0.025, 8).strut(m.black, [x + 0.45, top + 0.5, at], [x + 1.25, top + 0.42, at], 0.025, 8)
     kit.add(m.black, new CylinderGeometry(0.07, 0.17, 0.22, 16, 1, true), place(x + 1.3, top + 0.32, at, 0, 1, 0, -0.5))
     kit.add(m.lampShade, new CylinderGeometry(0.14, 0.14, 0.02, 16), place(x + 1.25, top + 0.24, at, 0, 1, 0, -0.5))
   }
+  await rest()
   for (const s of [-1, 1]) kit.light([x + 2.3, top + 0.5, z + s * 2.2], { color: SOFT, power: 34, reach: 8, towards: [-0.78, -0.62, 0], cut: 0.1, soft: 0.5 })
 
   // Four long faces to a slat, each with corners of its own; only the front and the back carry the picture.
@@ -161,6 +166,7 @@ function turningBoard(kit, m) {
   const [a, b] = [wide / slats / 2 + 0.0008, thick / 2]
   const faces = [[[-a, b], [a, b], 0, 1], [[a, b], [a, -b], 1, 0], [[a, -b], [-a, -b], 0, -1], [[-a, -b], [-a, b], -1, 0]]
   for (let i = 0; i < slats; i++) {
+    await rest()
     faces.forEach((face, f) => {
       const first = (i * 4 + f) * 4
       index.push(first, first + 1, first + 2, first + 2, first + 1, first + 3)
@@ -172,6 +178,7 @@ function turningBoard(kit, m) {
   }
   geometry.setAttribute('position', position)
   geometry.setAttribute('normal', normal)
+  await rest()
   geometry.setAttribute('uv', uv)
   geometry.setIndex(index)
 
@@ -198,6 +205,7 @@ function turningBoard(kit, m) {
   turn(0)
   geometry.computeBoundingSphere()
   const object = new Mesh(geometry, weather(new MeshStandardMaterial({ map: boardTexture(), roughness: 0.6 }), 'paint'))
+  await rest()
   object.applyMatrix4(place(x, y, z, Math.PI / 2))
   object.castShadow = true
   object.receiveShadow = true
@@ -219,6 +227,7 @@ export async function buildFountain({ m, plants, rest }) {
   await rest()
   // Where people and cars cross it the kerb is let down to the road.
   for (const [a0, a1] of [[1.3, 1.7], [2.2, 2.48], [4.62, 5]]) {
+    await rest()
     const n = Math.round((a1 - a0) / 0.034)
     for (let i = 0; i < n; i++) {
       const a = a0 + ((i + 0.5) * (a1 - a0)) / n
@@ -237,7 +246,7 @@ export async function buildFountain({ m, plants, rest }) {
   kit.add(m.concrete, new CylinderGeometry(5.1, 5.1, 0.1, 64, 1, true).scale(-1, 1, 1), place(0, 0.7, Z))
   flat(new RingGeometry(5.1, 5.6, 64), m.concrete, 0.75)
   await rest()
-  const pool = basin(m)
+  const pool = await basin(m, rest)
   kit.group.add(pool.group)
   kit.group.userData.water = pool.water
 
@@ -258,17 +267,18 @@ export async function buildFountain({ m, plants, rest }) {
 
   await rest()
   // Main block wraps the plaza on the left and behind
-  campusBlock(kit, m, { x: -31, z: -92, length: 52, depth: 14, facing: Math.PI / 2, leaveOut: [3] })
+  await campusBlock(kit, m, { x: -31, z: -92, length: 52, depth: 14, facing: Math.PI / 2, leaveOut: [3] }, rest)
   await rest()
-  campusBlock(kit, m, { x: -28.5, z: -124, length: 19, depth: 12 })
+  await campusBlock(kit, m, { x: -28.5, z: -124, length: 19, depth: 12 }, rest)
   await rest()
   // The door stands where the block has its third bay from the middle
-  addSecretariat(kit, m, plants, place(-24, 0, PORCH_Z, Math.PI / 2))
+  await addSecretariat(kit, m, plants, place(-24, 0, PORCH_Z, Math.PI / 2), rest)
   await rest()
-  const board = turningBoard(kit, m)
+  const board = await turningBoard(kit, m, rest)
 
   await rest()
   for (const [x, z, s] of [[-19.6, -74.6, 1.1], [-21.4, -76.6, 0.9], [-20, -99, 1], [-19.5, -103, 0.8], [-18, -108, 1.2]]) {
+    await rest()
     addPlants(kit, m.leafDense, plants.bush, [place(x, 0, z, x, s)])
   }
   addHedge(kit, m, plants.lowHedge, -18.8, -93, -18.8, -98)

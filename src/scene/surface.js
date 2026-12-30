@@ -15,7 +15,7 @@ const PATCHES = 4 // patches across one tile of the noise
 const GRAINS = 32 // grains across one tile of the noise
 
 // Perlin noise that repeats after `cells`, summed over octaves.
-function layer(cells, octaves, seed) {
+async function layer(cells, octaves, seed, rest) {
   const out = new Float32Array(SIZE * SIZE)
   const rnd = random(seed)
   let weight = 1
@@ -25,6 +25,7 @@ function layer(cells, octaves, seed) {
     const [gx, gy] = [angles.map(Math.cos), angles.map(Math.sin)]
     const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10)
     for (let j = 0; j < SIZE; j++) {
+      if (j % 32 === 0) await rest()
       const y = ((j + 0.5) / SIZE) * n
       const y0 = Math.floor(y)
       const [fy, r0, r1] = [y - y0, y0 * n, ((y0 + 1) % n) * n]
@@ -49,9 +50,10 @@ function layer(cells, octaves, seed) {
 
 // Red: patches. Green: a second, unrelated set of patches. Blue: grain. Alpha: patches of wear, which change how
 // a surface shines without changing its colour.
-function noiseTexture() {
+async function noiseTexture(rest) {
   const data = new Uint8Array(SIZE * SIZE * 4).fill(255)
-  for (const [channel, values] of [layer(PATCHES, 5, 21), layer(PATCHES, 5, 34), layer(GRAINS, 2, 55), layer(PATCHES, 5, 68)].entries()) {
+  for (const [channel, kind] of [[PATCHES, 5, 21], [PATCHES, 5, 34], [GRAINS, 2, 55], [PATCHES, 5, 68]].entries()) {
+    const values = await layer(...kind, rest)
     // Centred on the middle, so that on average a surface keeps the colour it was given
     const mean = values.reduce((s, v) => s + v, 0) / values.length
     const spread = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length)
@@ -78,13 +80,16 @@ function tiled(data) {
 const FINE = 32
 const BROAD = 6
 const STEEPEST = 3.5 // slopes beyond this many times the usual are cut off
-function reliefTexture() {
+async function reliefTexture(rest) {
   const data = new Uint8Array(SIZE * SIZE * 4)
-  const scale = [layer(FINE, 2, 89), layer(BROAD, 4, 144)].map((h, k) => {
+  const scale = []
+  for (const [k, kind] of [[FINE, 2, 89], [BROAD, 4, 144]].entries()) {
+    const h = await layer(...kind, rest)
     const spread = Math.sqrt(h.reduce((sum, v) => sum + v * v, 0) / h.length)
     const at = (i, j) => h[((j + SIZE) % SIZE) * SIZE + ((i + SIZE) % SIZE)] / spread
     const slopes = new Float32Array(h.length * 2)
     for (let j = 0; j < SIZE; j++) {
+      if (j % 32 === 0) await rest()
       for (let i = 0; i < SIZE; i++) {
         slopes[(j * SIZE + i) * 2] = ((at(i + 1, j) - at(i - 1, j)) * SIZE) / 2
         slopes[(j * SIZE + i) * 2 + 1] = ((at(i, j + 1) - at(i, j - 1)) * SIZE) / 2
@@ -94,8 +99,9 @@ function reliefTexture() {
     slopes.forEach((v, i) => {
       data[(i >> 1) * 4 + k * 2 + (i & 1)] = Math.max(0, Math.min(255, 127.5 + (v / most) * 127.5))
     })
-    return most
-  })
+    scale.push(most)
+    await rest()
+  }
   return { texture: tiled(data), scale }
 }
 
@@ -376,16 +382,17 @@ const dot = (...bytes) => {
 export const level = dot(128, 128, 255, 255)
 export const white = dot(255, 255, 255, 255)
 
-// Adds the wear of one kind of surface to a material. A cloned material needs it again.
-export const readyWeather = () => (shared ??= { value: noiseTexture() })
+// Makes the two textures that all wear is read from. Has to be done before the first call of weather.
+export async function readyWeather(rest) {
+  shared ??= { value: await noiseTexture(rest) }
+  if (relief) return
+  const { texture, scale } = await reliefTexture(rest)
+  relief = { map: { value: texture }, scale }
+}
 
+// Adds the wear of one kind of surface to a material. A cloned material needs it again.
 export function weather(material, kind) {
   const k = KINDS[kind]
-  readyWeather()
-  if (k.relief && !relief) {
-    const { texture, scale } = reliefTexture()
-    relief = { map: { value: texture }, scale }
-  }
   const [r, g, b, strength, rare] = k.stain ?? [1, 1, 1, 0, 1]
   // Signs shine like the emblem over the gate: not at all, unless they are told to.
   if (material.map && !material.normalMap && !k.relief && !k.coarse && !material.emissiveMap) material.emissiveMap = material.map

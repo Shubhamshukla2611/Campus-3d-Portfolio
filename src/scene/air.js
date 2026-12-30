@@ -1,5 +1,6 @@
-import { BufferAttribute, BufferGeometry, Sphere } from 'three'
+import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three'
 import { hash } from './scatter'
+import { phone } from './shaders'
 
 // Hundreds of plants that the walk passes one by one stand in the picture together: from the gate, where one looks along
 // the whole campus, and from the air. Far off each is drawn with a fraction of its leaves, larger ones, so that it keeps
@@ -8,11 +9,12 @@ const SHARES = [3, 7, 26] // one leaf in so many stays
 // From the air: metres from which the second and the third of them are used
 const HIGH = [Infinity, 45, 130]
 // On the walk it goes by what can be seen: an enlarged leaf stays below so many pixels, and a trunk that much out of shape
-const LEAF = 2
+const LEAF = phone ? 4.5 : 2
 const BARK = 0.45
 const GRID = [90, 90, 34] // parts across a tree to which the points of its trunk are moved
 const BACK = 0.93 // comes back a little nearer than it goes, so that nothing changes to and fro at the limit
 const STEM = 90 // corners; a piece with more is no leaf
+const SHADE = 1 // which of the versions throws the shadow
 const PART = 6144 // points or triangles looked at in one go
 const LEAST = 300 // triangles; anything smaller is left as it is
 
@@ -29,12 +31,17 @@ function* leavesOf(geometry) {
   const n = position.count
   const corners = geometry.index ? geometry.index.array : Uint32Array.from({ length: n }, (_, i) => i)
   const at = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) for (let axis = 0; axis < 3; axis++) at[i * 3 + axis] = position.getComponent(i, axis)
+  for (let i = 0; i < n; i++) {
+    if (i % PART === PART - 1) yield
+    for (let axis = 0; axis < 3; axis++) at[i * 3 + axis] = position.getComponent(i, axis)
+  }
   yield
   // Points in the same place count as one. Found by a number made from where they are.
   const slots = new Int32Array(2 ** Math.ceil(Math.log2(n * 2))).fill(-1)
   const parent = new Uint32Array(n)
-  const spot = Int32Array.from(at, (v) => Math.round(v * 1e4))
+  const spot = new Int32Array(n * 3)
+  for (let i = 0; i < n * 3; i++) spot[i] = Math.round(at[i] * 1e4)
+  yield
   for (let i = 0; i < n; i++) {
     if (i % PART === PART - 1) yield
     const [x, y, z] = [spot[i * 3], spot[i * 3 + 1], spot[i * 3 + 2]]
@@ -179,9 +186,13 @@ export function createAirView() {
   const seen = new Set()
   const wood = new Set()
   let step = null
+  // Where the camera was when it was last looked who needs how many leaves
+  const last = new Vector3()
+  let kept = null
   return {
     // Prepares one shape and says whether there are more to do
     prepare(objects) {
+      kept = null
       for (const object of objects) {
         if (seen.has(object)) continue
         seen.add(object)
@@ -237,6 +248,10 @@ export function createAirView() {
     },
     // pixel: how wide a pixel is one metre away
     update(camera, high, pixel) {
+      const now = `${high} ${pixel} ${meshes.reduce((sum, { mesh }) => sum + mesh.visible, 0)}`
+      if (now === kept && last.distanceTo(camera.position) < (high ? 2 : 0.25)) return
+      kept = now
+      last.copy(camera.position)
       for (const own of meshes) {
         const { mesh, full, scale, sphere } = own
         const lite = lites.get(full)
@@ -247,6 +262,13 @@ export function createAirView() {
         for (let k = 0; k < SHARES.length; k++) if (away > from(k) * (k <= own.level ? BACK : 1)) level = k
         own.level = level
         mesh.geometry = level < 0 ? full : lite.shapes[level]
+      }
+    },
+    // While the shadows are drawn. Whoever is far off anyway keeps the version it has.
+    shade(on) {
+      for (const { mesh, full, level } of meshes) {
+        const lite = lites.get(full)
+        if (lite && level < SHADE) mesh.geometry = on ? lite.shapes[SHADE] : level < 0 ? full : lite.shapes[level]
       }
     },
     dispose() {

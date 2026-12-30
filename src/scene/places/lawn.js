@@ -140,10 +140,10 @@ async function hedgeLetters(kit, m, font, rest) {
   await rest()
   const lean = place(BED[0], 0, BED[1], -Math.PI / 2).multiply(place(0, 1.42, -1.6, 0, 1, -0.86))
   const plain = { colors: () => new Color(1, 1, 1) }
-  kit.instances(leafCover(shapes, { count: 15000, size: 0.12, dark: '#5f9a14', light: '#c6ee3c', seed: 41, gain: 2.1 }), m.leafDense, [lean], plain)
+  kit.instances(await leafCover(shapes, { count: 15000, size: 0.12, dark: '#5f9a14', light: '#c6ee3c', seed: 41, gain: 2.1 }, rest), m.leafDense, [lean], plain)
   await rest()
   const soil = new PlaneGeometry(width, slope).toNonIndexed()
-  kit.instances(leafCover([soil], { count: 9000, size: 0.17, dark: '#33102a', light: '#8c3a78', seed: 42, gain: 1.7 }), m.leafDense, [lean], plain)
+  kit.instances(await leafCover([soil], { count: 9000, size: 0.17, dark: '#33102a', light: '#8c3a78', seed: 42, gain: 1.7 }, rest), m.leafDense, [lean], plain)
 
   await rest()
   const border = new Kit()
@@ -236,6 +236,7 @@ export async function buildLawn({ m, plants, font, rest }) {
   await rest()
   // White tusks on the block side: each pair stands on stone feet and closes to an arch
   for (const mid of [32, 52]) {
+    await rest()
     for (const s of [-1, 1]) {
       const curve = new CatmullRomCurve3([[1.15, 0.2], [1.62, 1.1], [1.5, 2.1], [0.85, 2.95], [0.2, 3.3]].map(([a, y]) => new Vector3(mid + a * s, y, -114.6)))
       const tusk = new TubeGeometry(curve, 26, 0.19, 12)
@@ -274,6 +275,7 @@ export async function buildLawn({ m, plants, font, rest }) {
   // More of the campus behind the red block
   brickTower(kit, m, { x: 84, z: -178, length: 24, depth: 16, floors: 5 })
   for (const [x, z, w, floors] of [[112, -190, 16, 4], [134, -178, 14, 3]]) {
+    await rest()
     kit.box(m.cream, w, floors * 3.7, 14, x, 0, z).box(m.white, w + 0.5, 0.9, 14.5, x, floors * 3.7, z)
     for (let f = 0; f < floors; f++) {
       kit.box(m.white, w + 0.3, 0.22, 14.3, x, f * 3.7 + 3.3, z)
@@ -290,6 +292,7 @@ export async function buildLawn({ m, plants, font, rest }) {
   const outskirts = new Kit()
   const town = { ...m }
   for (const name of ['quarters', 'balcony', 'white', 'glass', 'cream', 'warmBrick', 'curtain', 'brown', 'concrete', 'maroon', 'dark']) {
+    await rest()
     const own = m[name].clone()
     own.userData.clearAir = true
     town[name] = weather(own, m[name].userData.surface)

@@ -9,7 +9,7 @@ import { weather } from '../surface'
 const HALF = 1.9
 
 // The tall campus map at the head of the divider, facing the gate.
-function mapBoard(kit, m, z) {
+async function mapBoard(kit, m, z, rest) {
   const [w, h, rise] = [1.9, 4, 0.42]
   const outline = (grow) => {
     const shape = new Shape()
@@ -77,6 +77,7 @@ function mapBoard(kit, m, z) {
     ctx.font = '700 42px "Anek Latin Variable", sans-serif'
     ctx.fillText('YOU ARE HERE  ▲', cw / 2, ch - 40)
   })
+  await rest()
   kit.add(weather(new MeshStandardMaterial({ map, roughness: 0.45 }), 'paint'), new PlaneGeometry(1.74, 3.05), place(0, y + 1.6, z + 0.066))
   const title = signTexture(720, 190, '#191a1b', (ctx, cw) => {
     ctx.fillStyle = '#fff'
@@ -89,13 +90,14 @@ function mapBoard(kit, m, z) {
 }
 
 // Planted divider that splits the road in two, from z = from (towards the gate) to z = to.
-export function addMedian(kit, m, plants, from, to) {
+export async function addMedian(kit, m, plants, from, to, rest) {
   const [near, far] = [from - HALF, to + HALF]
   const side = arc(0, near, HALF, Math.PI, 0, 9)
   const end = arc(0, far, HALF, 0, -Math.PI, 9)
   edge(kit, m, side, -0.42)
   edge(kit, m, end, -0.42)
   edge(kit, m, [[HALF, near], [HALF, far]], -0.42)
+  await rest()
   edge(kit, m, [[-HALF, far], [-HALF, near]], -0.42)
   kit.box(m.soil, HALF * 2 - 0.1, 0.14, near - far, 0, 0, (near + far) / 2)
   for (const z of [near, far]) kit.add(m.soil, new CircleGeometry(HALF - 0.05, 32), place(0, 0.14, z, 0, 1, -Math.PI / 2))
@@ -105,10 +107,13 @@ export function addMedian(kit, m, plants, from, to) {
   const matrices = []
   const run = Math.round((near - far) / 1.5)
   for (let i = 0; i < run; i++) {
+    await rest()
     const z = near - ((i + 0.5) * (near - far)) / run
     for (const s of [-1, 1]) matrices.push(place(s * r, 0.05, z, i % 2 ? Math.PI : 0, [1, 1, (near - far) / run / 1.5]))
   }
+  await rest()
   for (const [cz, sign] of [[near, 1], [far, -1]]) {
+    await rest()
     for (let i = 0; i < 5; i++) {
       const a = ((i + 0.5) / 5) * Math.PI
       matrices.push(place(Math.cos(a) * r, 0.05, cz + sign * Math.sin(a) * r, Math.atan2(-Math.sin(a), sign * Math.cos(a)), [1, 1, 0.68]))
@@ -120,6 +125,7 @@ export function addMedian(kit, m, plants, from, to) {
   const rnd = random(61)
   const clumps = []
   for (let z = near + 0.5; z > far - 0.5; z -= 0.62) {
+    await rest()
     for (const x of [-0.62, 0, 0.62]) {
       const color = x === 0 ? '#f6c81c' : Math.floor(clumps.length / 9) % 3 === 1 ? '#f3a01a' : '#f07a12'
       clumps.push([x + (rnd() - 0.5) * 0.2, z + (rnd() - 0.5) * 0.25, 0.8 + rnd() * 0.4, color])
@@ -128,6 +134,7 @@ export function addMedian(kit, m, plants, from, to) {
   addFlowers(kit, m, plants, clumps, { y: 0.1 })
 
   const sign = new Kit()
-  mapBoard(sign, m, near - 0.35)
+  await await rest()
+  mapBoard(sign, m, near - 0.35, rest)
   kit.absorb(sign)
 }

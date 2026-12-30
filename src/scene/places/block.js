@@ -2,16 +2,18 @@ import { Kit, place } from '../kit'
 
 // Two-storey maroon block with pale bands and a stepped parapet. facing turns the front, which starts out towards +z.
 // leaveOut lists bays, counted from the left, that stay blank.
-export function campusBlock(kit, m, { x, z, length, depth, facing = 0, leaveOut = [] }) {
+export async function campusBlock(kit, m, { x, z, length, depth, facing = 0, leaveOut = [] }, rest) {
   const b = new Kit()
   const front = depth / 2
   b.box(m.brick, length, 8.6, depth, 0, 0, 0)
   b.box(m.band, length + 0.16, 0.75, depth + 0.16, 0, 3.7, 0)
   b.box(m.band, length + 0.3, 1.9, depth + 0.3, 0, 7.6, 0)
+  await rest()
   b.box(m.white, length + 0.7, 0.18, depth + 0.7, 0, 9.5, 0)
 
   const bays = Math.round(length / 5.6)
   for (let i = 0; i < bays; i++) {
+    await rest()
     const cx = -length / 2 + ((i + 0.5) * length) / bays
     if (leaveOut.includes(i)) continue
     if (i % 3 === 1) {

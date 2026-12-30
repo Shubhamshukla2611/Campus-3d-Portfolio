@@ -3,7 +3,9 @@ import { BufferAttribute, BufferGeometry, Group, HalfFloatType, Mesh, WebGLRende
 // Shaders are made by the graphics driver, on the side and many at a time, if it is told about them early enough. Whatever
 // is drawn before its shader is there holds up the page.
 
-const coarse = window.matchMedia('(pointer: coarse)').matches
+export const phone = window.matchMedia('(pointer: coarse)').matches
+// plain: straight to the page, without effects. Only for phones whose graphics card cannot draw into fine pictures.
+export const page = { plain: false }
 export const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 // What the first picture has to wait for besides the campus: the shaders of the effects.
@@ -12,11 +14,12 @@ export const waitFor = { effects: null }
 // three's own compileAsync asks about every material every 10 ms, and each time the page waits for the answer.
 async function finished(gl, materials) {
   const programs = [...materials].flatMap((material) => [...(gl.properties.get(material).programs?.values() ?? [])])
-  for (const program of new Set(programs)) while (!program.isReady()) await pause(20)
+  // One that was thrown away meanwhile has no program left and never gets ready.
+  for (const program of new Set(programs)) while (program.program && !program.isReady()) await pause(20)
 }
 
 // The effects draw into an offscreen target, and shaders are specific to that, so one has to be bound here too.
-export async function compile(gl, object, camera, scene = null, target = coarse ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })) {
+export async function compile(gl, object, camera, scene = null, target = page.plain ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })) {
   gl.setRenderTarget(target)
   const materials = gl.compile(object, camera, scene)
   gl.setRenderTarget(null)
@@ -64,4 +67,12 @@ export async function compileEffects(gl, find, camera, gone) {
   all.delete(last)
   await Promise.all([compile(gl, kinds(all), camera), last && compile(gl, kinds([last]), camera, null, null)])
   shape.dispose()
+  // This one draws two pictures at once. Windows only makes the shader for that when it is first drawn with, and everything
+  // waits for it, so that is done here, long before the first picture.
+  for (const { depthDownsampleQuad: quad, depthDownsampleTarget: target } of composer.passes) {
+    if (!quad || !target || gone()) continue
+    gl.setRenderTarget(target)
+    quad.render(gl)
+    gl.setRenderTarget(null)
+  }
 }

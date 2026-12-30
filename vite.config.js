@@ -14,12 +14,17 @@ function fetchEarly() {
     transformIndexHtml: {
       order: 'post',
       handler(html, { bundle }) {
-        const files = ['textures', 'models', 'fonts'].flatMap((folder) => readdirSync(new URL(`./public/${folder}`, import.meta.url)).map((name) => `${folder}/${name}`))
+        const within = (folder) => readdirSync(new URL(`./public/${folder}`, import.meta.url)).map((name) => `${folder}/${name}`)
+        // Phones get the relief of the surfaces in a smaller size, see textureUrls in materials.js.
+        const small = within('textures-phone')
+        const either = (file) => (small.includes(file) ? '(pointer: coarse)' : small.includes(file.replace('textures/', 'textures-phone/')) ? 'not all and (pointer: coarse)' : undefined)
+        // The campus is built from the models; the pictures on it may come last.
+        const files = [...within('models'), ...within('fonts'), ...small, ...within('textures')]
         const campus = Object.values(bundle ?? {}).find(({ type, name }) => type === 'chunk' && name === 'WalkCanvas')
         const link = (attrs) => ({ tag: 'link', attrs, injectTo: 'head' })
         return [
           ...(campus ? [link({ rel: 'modulepreload', crossorigin: true, href: base + campus.fileName })] : []),
-          ...files.map((file) => link({ rel: 'preload', as: 'fetch', crossorigin: true, fetchpriority: 'low', href: base + file })),
+          ...files.map((file) => link({ rel: 'preload', as: 'fetch', crossorigin: true, fetchpriority: file.startsWith('textures') && !file.includes('emblem') ? 'low' : 'auto', href: base + file, ...(either(file) && { media: either(file) }) })),
         ]
       },
     },

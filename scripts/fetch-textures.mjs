@@ -29,6 +29,7 @@ const get = async (url, attempts = 5) => {
 const getJson = async (url) => JSON.parse(await get(url))
 
 await mkdir(join(root, 'textures'), { recursive: true })
+await mkdir(join(root, 'textures-phone'), { recursive: true })
 
 for (const [name, id] of Object.entries(textures)) {
   const files = await getJson(`https://api.polyhaven.com/files/${id}`)
@@ -36,6 +37,8 @@ for (const [name, id] of Object.entries(textures)) {
     Object.entries(maps).map(async ([kind, key]) => {
       const source = await get(files[key]['1k'].jpg.url)
       await sharp(source).webp({ quality: kind === 'normal' ? 85 : 78 }).toFile(join(root, `textures/${name}-${kind}.webp`))
+      // Phones get the relief in half the size.
+      if (kind === 'normal') await sharp(source).resize(512).webp({ quality: 85 }).toFile(join(root, `textures-phone/${name}-${kind}.webp`))
     }),
   )
   console.log(name)

@@ -75,11 +75,12 @@ function bookSculpture(kit, m) {
   }
 }
 
-function outside(kit, m, plants, font) {
+async function outside(kit, m, plants, font, rest) {
   // Broad sandstone steps
   const width = 36
   kit.box(m.porch, width, FLOOR, PORCH, 0, -FLOOR, PORCH / 2)
   for (let i = 1; i <= 16; i++) {
+    await rest()
     const top = -i * (FLOOR / 17)
     const z = PORCH + (i - 0.5) * 0.55
     kit.box(m.riser, width, FLOOR + top - 0.05, 0.5, 0, -FLOOR, z - 0.02)
@@ -87,18 +88,22 @@ function outside(kit, m, plants, font) {
   }
   // Coffered slab on heavy, leaning brick piers
   waffle(kit, m, -20, 20, 0.3, 15.4, 5.4, 1)
+  await rest()
   kit.box(m.white, 40.6, 1.75, 0.45, 0, 5.3, 15.5)
   for (const s of [-1, 1]) kit.box(m.white, 0.45, 1.75, 15.4, s * 20.1, 5.3, 7.9)
   for (const x of [-15.5, 15.5]) {
+    await rest()
     const pier = new Kit().box(m.brick, 2.5, 8.1, 1.7, 0, 0, 0)
     kit.absorb(pier, place(x, -1.6, 12.2, 0.5, 1, 0.09))
     kit.box(m.brick, 3.4, 1.8, 2.4, x, -2.3, 12, 0.5)
   }
   const sign = new TextGeometry('LIBRARY', { font, size: 0.95, depth: 0.14, curveSegments: 5 })
   sign.computeBoundingBox()
+  await rest()
   kit.add(m.redPaint, sign, place(-sign.boundingBox.max.x / 2, 5.7, 15.7))
   // Three lamps on short arms light the letters from above at night.
   for (const x of [-2.3, 0, 2.3]) {
+    await rest()
     kit.strut(m.black, [x, 7.03, 15.6], [x, 7.3, 16.2], 0.025, 8).strut(m.black, [x, 7.3, 16.2], [x, 7.24, 16.55], 0.025, 8)
     kit.add(m.black, new CylinderGeometry(0.06, 0.15, 0.2, 16, 1, true), place(x, 7.16, 16.6, 0, 1, 0.5))
     kit.add(m.lampShade, new CylinderGeometry(0.12, 0.12, 0.02, 16), place(x, 7.09, 16.56, 0, 1, 0.5))
@@ -108,11 +113,13 @@ function outside(kit, m, plants, font) {
 
   // Upper storeys set back above the slab
   kit.box(m.brick, 38, 6.4, 30, 0, 5.6, -15)
+  await rest()
   for (const y of [8.2, 11.6]) kit.box(m.white, 38.3, 0.7, 30.3, 0, y, -15)
   for (let i = 0; i < 8; i++) kit.box(m.glass, 3.2, 1.7, 0.12, -16 + i * 4.57, 9.4, 0.04)
 
   // Brick wings; the near one carries the sculpture on its front, left of the steps, as on the real building
   for (const [x, w, front] of [[-24.6, 12, 8.6], [23.6, 10, 5.5]]) {
+    await rest()
     kit.box(m.brick, w, FLOOR + 6.6, front + 30, x, -FLOOR, (front - 30) / 2)
     kit.box(m.white, w + 0.4, 0.9, front + 30.4, x, 6.4, (front - 30) / 2)
     kit.add(m.teal, new PlaneGeometry(w - 1.6, 2.3), place(x, 3.9, front + 0.42, 0, 1, -0.32))
@@ -121,9 +128,11 @@ function outside(kit, m, plants, font) {
   }
   const relief = new Kit()
   bookSculpture(relief, m)
+  await rest()
   kit.absorb(relief, place(-22.7, -0.12, 8.6, 0, 1.2))
   // Two floodlights in the grass shine up at it at night.
   for (const x of [-24.5, -20.9]) {
+    await rest()
     const aim = [(-22.7 - x) * 0.32, 0.62, -0.72]
     kit.box(m.concrete, 0.34, 0.1, 0.34, x, -FLOOR, 12).box(m.black, 0.05, 0.2, 0.05, x, -FLOOR + 0.1, 12)
     kit.add(m.black, new BoxGeometry(0.34, 0.24, 0.16), place(x, -FLOOR + 0.4, 12, Math.PI + Math.atan2(aim[0], aim[2]) + Math.PI, 1, -0.65))
@@ -143,21 +152,26 @@ function outside(kit, m, plants, font) {
   const stair = (z) => -Math.max(0, Math.ceil((z - PORCH) / 0.55)) * (FLOOR / 17)
   const pots = [[-14.9, 17.55], [-13.6, 15.9], [-12.5, 14.25], [-11.5, 12.6], [-10.5, 10.95], [-9.6, 9.6], [5.6, 17.55], [6.6, 15.9], [7.6, 14.25], [8.6, 12.6], [9.6, 10.95], [10.4, 9.6], [-8.2, 0.9], [7, 0.9]]
   for (const [x, z] of pots) {
+    await rest()
     kit.cylinder(m.terracotta, 0.17, 0.4, x, stair(z), z, { top: 0.25, sides: 18 }).cylinder(m.terracotta, 0.28, 0.07, x, stair(z) + 0.36, z, { sides: 18 })
   }
+  await rest()
   addPlants(kit, m.leaf, plants.spiky, pots.map(([x, z], i) => place(x, stair(z) + 0.4, z, i * 1.7, 1.35 + (i % 3) * 0.12)))
   // Seen on the landing by everyone who climbs the steps
-  buildSaraswati(kit, m, place(-1, 0, 6.6, 0, 1.15))
+  await buildSaraswati(kit, m, place(-1, 0, 6.6, 0, 1.15), rest)
 
   // White columns along the porch, and the lights in its coffers
   for (const x of [-15, -9.6, 9.6, 15]) kit.box(m.white, 0.8, 5.5, 0.8, x, 0, 3.4)
   for (const x of [-9.8, 1.4, 12.6]) {
+    await rest()
     for (const z of [5.6, 11.2]) {
       kit.box(m.silver, 0.66, 0.05, 0.66, x, 6.33, z).box(m.lampShade, 0.54, 0.03, 0.54, x, 6.31, z)
     }
     kit.light([x, 6.2, 8.4], { color: NEUTRAL, power: 62, reach: 12.5, cut: -0.1, soft: 0.6 })
   }
+  await rest()
   for (const s of [-1, 1]) {
+    await rest()
     kit.box(m.riser, 1.2, 0.85, 8.6, s * 18.7, -FLOOR, 15)
     addPlants(kit, m.leafDense, plants.clipped, [12.2, 14.4, 16.6, 18.4].map((z, i) => place(s * 18.7, -1.95, z, i, 0.62)))
   }
@@ -204,7 +218,7 @@ function shell(kit, m) {
   }
 }
 
-function shelves(kit, m) {
+async function shelves(kit, m, rest) {
   const rnd = random(14)
   const covers = ['#7b2230', '#23405f', '#2f5b47', '#b58a3c', '#d9d2c0', '#5b3a63', '#8c4a2a', '#35383d'].map((c) => new Color(c))
   const spines = []
@@ -230,10 +244,12 @@ function shelves(kit, m) {
     }
   }
   for (const s of [-1, 1]) {
+    await rest()
     for (let i = 0; i < 6; i++) for (const dx of [0, 3.05]) unit(s * (10.2 + dx), -6 - i * 3.7, 0)
   }
   for (let i = 0; i < 6; i++) unit(-8 + i * 3.1, -28.6, 0)
   for (const s of [-1, 1]) for (const z of [-2.1, -5.2]) unit(s * 16.4, z, Math.PI / 2)
+  await rest()
   kit.instances(new BoxGeometry(1, 1, 1), m.books, spines, { cast: false, colors: () => covers[Math.floor(rnd() * covers.length)] })
 }
 
@@ -272,12 +288,12 @@ function reading(kit, m) {
 
 export async function buildLibrary({ m, plants, font, rest }) {
   const kit = new Kit()
-  outside(kit, m, plants, font)
+  await outside(kit, m, plants, font, rest)
   await rest()
   shell(kit, m)
   await rest()
   const contents = new Kit()
-  shelves(contents, m)
+  await shelves(contents, m, rest)
   await rest()
   reading(contents, m)
   await rest()

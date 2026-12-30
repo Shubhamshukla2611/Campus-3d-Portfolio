@@ -91,17 +91,19 @@ const hides = (x, z) => PROJECTS.some((id) => {
 })
 
 // Planting, seats and lamps on both sides, up to the seminar hall.
-function verges(kit, m, plants) {
+async function verges(kit, m, plants, rest) {
   const [start, stop] = [-107, -192]
   addHedge(kit, m, plants.lowHedge, -5.5, start, -5.5, stop)
   addHedge(kit, m, plants.tallHedge, -7.4, start - 4, -7.4, -172)
   // On the right the hedge comes in lengths, behind the flowers
   for (let z = start - 9; z > -170; z -= 13) addHedge(kit, m, plants.lowHedge, 6.7, z, 6.7, z - 9)
+  await rest()
   addHedge(kit, m, plants.lowHedge, 4.7, -194, 4.7, -202)
 
   const rnd = random(44)
   const beds = []
   for (let z = start; z > -174; z -= 0.42) {
+    await rest()
     const patch = Math.floor((start - z) / 3.4) % 4
     for (const x of [4.75, 5.25, 5.75]) {
       if (rnd() < 0.16) continue
@@ -113,8 +115,10 @@ function verges(kit, m, plants) {
 
   const pots = []
   for (let z = start - 2; z > -176; z -= 3.6) pots.push([-4.55, z], [4.4, z - 1.7])
+  await rest()
   for (const [x, z] of pots) kit.cylinder(m.terracotta, 0.17, 0.34, x, 0, z, { top: 0.25, sides: 14 })
   for (const [species, kind] of [[plants.spiky, 0], [plants.croton, 1]]) {
+    await rest()
     addPlants(kit, m.leaf, species, pots.filter((_, i) => i % 5 === 3 === !!kind).map(([x, z]) => place(x, 0.28, z, z, 1)))
   }
 
@@ -122,12 +126,14 @@ function verges(kit, m, plants) {
   for (const [x, z] of [[-3.1, -129], [3.1, -112.6], [3.1, -143.4], [-3.1, -138], [3.1, -152.6], [-3.1, -160]]) addBench(kit, m, x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2)
   for (const [x, z] of [[-4.9, -113.4], [-4.9, -139], [4.9, -147], [-4.9, -169]]) bowlLamp(kit, m, x, z)
   // The projects, each on a board of its own. Seats, posts and trees leave the view of them free.
+  await rest()
   for (const id of PROJECTS) addBoard(kit, m, id)
   addBoard(kit, m, 'journey')
   // Each pair of posts carries the name of a project
   const names = profile.projects.entries.map(({ banner }) => banner)
   for (const [i, z] of [-126.5, -140, -155.5, -169.5].entries()) bannerPole(kit, m, 4.95, z, names[i])
   for (const [i, z] of [-125.5, -141, -154.5, -166].entries()) bannerPole(kit, m, -4.95, z, names[i])
+  await rest()
   for (const [x, z, s] of [[-5.4, -180, 1], [5.4, -203.4, -1]]) lampPost(kit, m, x, z, s)
   // Fire point
   kit.box(m.redPaint, 0.5, 0.65, 0.3, -6.4, 0.75, -117.5).box(m.paint, 0.34, 0.12, 0.01, -6.4, 1.08, -117.34).box(m.dark, 0.08, 0.8, 0.08, -6.4, 0, -117.5)
@@ -147,7 +153,7 @@ function verges(kit, m, plants) {
   ])
 }
 
-export async function buildPath({ m, plants, rest }) {
+export async function buildPath({ m, plants, emblem, rest }) {
   const kit = new Kit()
   pavedPath(kit, m, -105.8, -204, {})
   await rest()
@@ -159,7 +165,9 @@ export async function buildPath({ m, plants, rest }) {
   await rest()
   eBlock(kit, m)
   await rest()
-  verges(kit, m, plants)
+  // The banners along the path carry the emblem, whose picture may still be on its way.
+  await emblem
+  await verges(kit, m, plants, rest)
 
   await rest()
   directionBoard(kit, m, place(6.1, 0, -171.4, -0.3), ['LIBRARY', 'SEMINAR HALL', 'HOSTELS'])

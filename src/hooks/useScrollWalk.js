@@ -13,6 +13,7 @@ const KEY = 'walk-progress'
 const PACE = 0.42 // screens a second
 const PAUSE = 5.5 // seconds
 const LONGEST = 130 // ms from one picture to the next that the walk makes up for
+const GLIDE = 110 // ms in which a touch screen's walk makes up for most of the way to where the page is
 const OPENING = 0.4 // screens of scrolling in which the name leaves the picture
 const SIGNS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] // the visitor wants to walk alone again
 // Sets off and arrives gently, with an even pace in between
@@ -32,11 +33,31 @@ function savedProgress() {
 
 export function useScrollWalk(trackRef, reducedMotion) {
   const lenisRef = useRef(null)
+  // Touch screens scroll by themselves, and tell about it in uneven steps, all the more when they are busy. So there the
+  // walk glides after the scrolling. at: how far it is, to: how far the page is
+  const glide = useRef({ on: false, at: 0, to: 0 })
 
   useEffect(() => {
-    const setProgress = (scroll) => {
+    const own = glide.current
+    own.on = !reducedMotion && window.matchMedia('(pointer: coarse)').matches
+    const show = (scroll) => {
       useWalk.setState({ progress: walkOf(scroll), opened: Math.min(1, (scroll * pageLength) / OPENING) })
       if (scroll) document.documentElement.classList.remove('is-back') // see first.jsx
+    }
+
+    let first = true
+    const setProgress = (scroll) => {
+      own.to = scroll
+      if (own.on && !first) return
+      first = false
+      own.at = scroll
+      show(scroll)
+    }
+    const follow = (time, delta) => {
+      if (own.at === own.to) return
+      const left = own.to - own.at
+      own.at = Math.abs(left) * pageLength < 0.0008 ? own.to : own.at + left * (1 - Math.exp(-Math.min(delta, LONGEST) / GLIDE))
+      show(own.at)
     }
 
     // A reload or the back button returns to the same spot. The browser's own attempt can come before the page has its full height.
@@ -83,11 +104,13 @@ export function useScrollWalk(trackRef, reducedMotion) {
       lenis.raf(clock)
     }
     gsap.ticker.add(tick)
+    if (own.on) gsap.ticker.add(follow)
     gsap.ticker.lagSmoothing(0)
 
     return () => {
       window.removeEventListener('pagehide', save)
       gsap.ticker.remove(tick)
+      gsap.ticker.remove(follow)
       lenis.destroy()
       lenisRef.current = null
       trigger.kill()
@@ -98,6 +121,7 @@ export function useScrollWalk(trackRef, reducedMotion) {
     (progress, { atOnce = false, ...how } = {}) => {
       const track = trackRef.current
       const top = track.offsetTop + scrollOf(progress) * (track.offsetHeight - window.innerHeight)
+      if (atOnce) glide.current.at = glide.current.to = scrollOf(progress)
       if (lenisRef.current) lenisRef.current.scrollTo(top, atOnce ? { immediate: true, force: true } : { duration: 2.2, ...how })
       else window.scrollTo(0, top)
     },

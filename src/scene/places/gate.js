@@ -15,7 +15,7 @@ const OPENS = [0.35, 1.35]
 const HINGE = { inner: 2.36, outer: 7.42 }
 const LEAF = 2.5
 
-function spaceFrame(kit, m) {
+async function spaceFrame(kit, m, rest) {
   const cell = 2.3
   const nx = 16
   const nz = 7
@@ -26,6 +26,7 @@ function spaceFrame(kit, m) {
   const top = (i, j) => [x0 + (i + 0.5) * cell, 11.7 + sag(x0 + (i + 0.5) * cell), z0 + (j + 0.5) * cell]
   const bar = (a, b, r = 0.035) => kit.strut(m.frame, a, b, r, 4)
   for (let i = 0; i <= nx; i++) {
+    await rest()
     for (let j = 0; j <= nz; j++) {
       if (i < nx) bar(low(i, j), low(i + 1, j), 0.045)
       if (j < nz) bar(low(i, j), low(i, j + 1), 0.045)
@@ -56,7 +57,7 @@ function grille(kit, m, x0, x1, height, z = 0, y = 0.24) {
   for (let i = 0; i < squares; i++) kit.box(m.gate, 0.2, 0.2, 0.03, x0 + ((i + 0.5) * width) / squares, y + 1.615, z)
 }
 
-function tower(kit, m, s) {
+async function tower(kit, m, s, rest) {
   // Just in front of the guard room it stands against, whose bricks would show through otherwise
   kit.box(m.concrete, 1.9, 8.2, 2.08, s * 14.6, 0, 0)
   // Capital that widens upwards in steps
@@ -223,10 +224,10 @@ function jubilee(kit, m, font) {
 
 export async function buildGate({ m, plants, font, rest }) {
   const kit = new Kit()
-  spaceFrame(kit, m)
+  await spaceFrame(kit, m, rest)
   for (const s of [-1, 1]) {
     await rest()
-    tower(kit, m, s)
+    await tower(kit, m, s, rest)
     cabin(kit, m, s)
   }
 
@@ -235,6 +236,7 @@ export async function buildGate({ m, plants, font, rest }) {
   const x1 = 13.7
   for (const y of [6.5, 7.75]) for (const z of [-0.3, 0.3]) kit.box(m.beam, x1 * 2, 0.13, 0.13, 0, y - 0.065, z)
   for (let i = 0; i < 22; i++) {
+    await rest()
     const a = -x1 + (i * 2 * x1) / 22
     const b = a + (2 * x1) / 22
     for (const z of [-0.3, 0.3]) kit.strut(m.beam, [a, i % 2 ? 6.5 : 7.75, z], [b, i % 2 ? 7.75 : 6.5, z], 0.04, 5)
@@ -314,10 +316,17 @@ export async function buildGate({ m, plants, font, rest }) {
   })
   const group = await kit.finishSlowly(rest)
   let shadowAt = -1
+  let was = -1
   // Returns true when the shadows need drawing again: in steps, since that is costly.
   group.userData.update = (screens) => {
     const open = MathUtils.smootherstep(screens, ...OPENS)
-    for (const { hinge, turn } of leaves) hinge.rotation.y = open * turn
+    if (open !== was) {
+      for (const { hinge, turn } of leaves) {
+        hinge.rotation.y = open * turn
+        hinge.updateMatrixWorld(true)
+      }
+    }
+    was = open
     const step = Math.round(open * 12)
     if (step === shadowAt) return false
     shadowAt = step

@@ -1,11 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BackSide, BufferAttribute, Color, DoubleSide, Fog, FrontSide, Frustum, Group, HalfFloatType, ImageBitmapLoader, InstancedMesh, MathUtils, Matrix4, Mesh, MeshDepthMaterial, OrthographicCamera, PlaneGeometry, Sphere, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three'
+import { BackSide, BufferAttribute, Color, DoubleSide, Fog, FrontSide, Frustum, Group, HalfFloatType, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, OrthographicCamera, PlaneGeometry, Sphere, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three'
 import { FontLoader } from 'three/addons/loaders/FontLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { AIR, lensOf, sampleCamera, totalLength, turnNarrow, uprightOf } from '../data/route'
-import { saveMore, useWalk } from '../store/useWalk'
+import { useWalk } from '../store/useWalk'
 import { random } from './kit'
 import { createAirView } from './air'
 import { createGuide } from './avatar'
@@ -27,8 +27,8 @@ import { createPlants } from './plants'
 import { createSkyMaterial, setSky, Sky } from './Sky'
 import { voice } from '../store/voice'
 import { carryVoice } from './voice'
-import { compile, pause, waitFor } from './shaders'
-import { lightWater, setWaterPixels, showMirror, takeMirror, waterTime } from './water'
+import { compile, page, pause, phone, waitFor } from './shaders'
+import { lightWater, setWaterPixels, showMirror, takeMirror, waterDisc, waterMaterial, waterTime } from './water'
 
 const sites = [...campus, { id: 'lanterns', build: buildLanterns, from: 0, to: 3 }]
 // Grass and low growth go in around everything that is already standing; then come the woods, and what only the flight
@@ -58,15 +58,31 @@ const texturesOf = (material) => [material].flat().flatMap((m) => Object.values(
 const here = () => useWalk.getState().progress * totalLength
 const later = (from) => !useWalk.getState().resting && from > here() + AHEAD
 
-// The pictures on whatever is in view first go to the graphics card while the driver is still busy with the shaders.
-async function sendTextures(gl, objects) {
-  const textures = new Set()
-  for (const object of objects) object.traverse((o) => (o.isMesh || o.isPoints) && texturesOf(o.material).forEach((map) => map.image && !sent.has(map) && textures.add(map)))
-  for (const texture of textures) {
-    if (sent.has(texture)) continue
+const materialsIn = (objects) => {
+  const found = new Set()
+  for (const object of objects) object.traverse((o) => (o.isMesh || o.isPoints) && [o.material].flat().forEach((m) => found.add(m)))
+  return [...found]
+}
+
+// The pictures on these surfaces go to the graphics card, one after the other. Without a pause its queue fills up after the
+// first few, and then the page has to wait until there is room again.
+async function sendTextures(gl, materials) {
+  for (const texture of new Set(materials.flatMap(texturesOf))) {
+    // Some are drawn only later on
+    if (!texture.image || texture.userData.draw || sent.has(texture)) continue
     sent.add(texture)
     gl.initTexture(texture)
-    await pause(0)
+    await pause(24)
+  }
+}
+
+// Buildings stand still, so nobody has to work out in every picture where their parts are. What does move, the wings of
+// the gate and the grass as it grows, says so itself.
+function standStill(object) {
+  object.updateMatrixWorld(true)
+  const { updateMatrixWorld } = object
+  object.updateMatrixWorld = function (force) {
+    if (force) updateMatrixWorld.call(this, true)
   }
 }
 
@@ -74,7 +90,7 @@ const redrawShadows = ({ shadowMap }) => (shadowMap.needsUpdate = true)
 
 // Draws nothing but the given shapes, wherever they are, into a single pixel. Gives what puts the pixel away again.
 function pixel(gl, scene) {
-  const target = coarse ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })
+  const target = page.plain ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })
   const camera = new OrthographicCamera(-400, 400, 400, -400, 1, 2000)
   camera.position.set(0, 900, -300)
   camera.lookAt(0, 0, -300)
@@ -147,9 +163,14 @@ function shadowKinds(gl, scene, now) {
   }
   return {
     prepare: (camera) => clear(() => compile(gl, kinds, camera, scene)),
-    draw: () => {
+    // One after the other: the first use of a shader takes a moment.
+    draw: async (cancelled) => {
       const { draw, done } = pixel(gl, scene)
-      clear(() => draw([...kinds.children], true))
+      for (const mesh of [...kinds.children]) {
+        if (cancelled()) break
+        clear(() => draw([mesh], true))
+        await pause(0)
+      }
       done()
     },
     dispose: () => {
@@ -162,16 +183,89 @@ function shadowKinds(gl, scene, now) {
   }
 }
 
+// A few things further on look like nothing near the gate, so the first picture leaves their shaders out. Unless the driver
+// is told about them early, each holds up the walk for up to a second when it comes into view.
+function ahead(m) {
+  const shape = new PlaneGeometry(1, 1)
+  const group = new Group()
+  for (const [material, repeated, toned] of [[m.black, true], [m.books, true, true], [m.clearGlass], [m.caseGlass], [m.marigold], [m.chair, true]]) {
+    const mesh = repeated ? new InstancedMesh(shape, material, 1) : new Mesh(shape, material)
+    if (toned) mesh.setColorAt(0, new Color())
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
+  return group
+}
+
+const unsent = (object) => {
+  const found = []
+  object.traverse((o) => (o.isMesh || o.isPoints) && !sent.has(o) && found.push(o))
+  return found
+}
+
+// Takes the next few from a list of shapes: as many as can go to the graphics card without anyone noticing.
+function lumpOf(waiting, ready = () => true) {
+  const lump = []
+  let size = 0
+  while (waiting.length && lump.length < 40 && size < LUMP && ready(waiting[0])) {
+    const mesh = waiting.shift()
+    sent.add(mesh)
+    size += shapeSize(mesh)
+    lump.push(mesh)
+  }
+  return lump
+}
+
+// Sends what the first picture shows while the driver is still busy with the shaders for it. Together with that picture it
+// would hold up the page for half a second. Whatever draws a shape sends all of it, so the plainest of materials will do.
+function createSender(gl, scene, camera) {
+  const plain = new MeshBasicMaterial()
+  const shape = new PlaneGeometry(1, 1)
+  const kinds = new Group()
+  kinds.add(new Mesh(shape, plain), new InstancedMesh(shape, plain, 1), new InstancedMesh(shape, plain, 1))
+  kinds.children[2].setColorAt(0, new Color())
+  const ready = compile(gl, kinds, camera, scene)
+  const { draw, done } = pixel(gl, scene)
+  const all = []
+  let stopped = false
+  let last = ready
+  const work = async (object) => {
+    const waiting = unsent(object)
+    while (waiting.length && !stopped) {
+      const lump = lumpOf(waiting)
+      all.push(...lump)
+      // Asked for with the first picture, all at once, these take a while too.
+      for (const mesh of lump) if (!mesh.isInstancedMesh && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+      scene.overrideMaterial = plain
+      try {
+        draw(lump, false)
+      } finally {
+        scene.overrideMaterial = null
+      }
+      await pause(0)
+    }
+  }
+  return {
+    // Gives when this and everything before it is there
+    send: (object) => (last = last.then(() => work(object)).catch(() => {})),
+    dispose: () => {
+      if (stopped) return
+      stopped = true
+      done()
+      // They have yet to be drawn with the shaders they are meant for, see warmUp.
+      for (const mesh of all) sent.delete(mesh)
+      shape.dispose()
+      plain.dispose()
+      for (const mesh of kinds.children) if (mesh.isInstancedMesh) mesh.dispose()
+    },
+  }
+}
+
 function warmUp({ gl, scene, list, time, invalidate }) {
   const { draw, camera, done } = pixel(gl, scene)
-  const shapes = (object) => {
-    const found = []
-    object.traverse((o) => (o.isMesh || o.isPoints) && !sent.has(o) && found.push(o))
-    return found
-  }
   const queue = [...list].sort((a, b) => a.from - b.from)
   // Once everything stands, each stretch of water gets its picture of the surroundings. Phones mirror the sky only.
-  const waters = coarse || list.length < places.length ? [] : list.map(({ object }) => object.userData.water).filter((water) => water && !showMirror(water, time))
+  const waters = phone || list.length < places.length ? [] : list.map(({ object }) => object.userData.water).filter((water) => water && !showMirror(water, time))
   let timer
   let cancelled = false
   const soon = (step, wait = 70) => (timer = setTimeout(step, wait))
@@ -202,7 +296,7 @@ function warmUp({ gl, scene, list, time, invalidate }) {
       if (cancelled) return
       place.object.userData.made = true
     }
-    const waiting = shapes(place.object)
+    const waiting = unsent(place.object)
     const part = () => {
       if (!waiting.length) return next()
       if (later(place.from)) return soon(part, 200)
@@ -212,17 +306,9 @@ function warmUp({ gl, scene, list, time, invalidate }) {
         gl.initTexture(texture)
         return soon(part, 30)
       }
-      const lump = []
-      let size = 0
-      while (waiting.length && lump.length < 40 && size < LUMP && !texturesOf(waiting[0].material).some((map) => !sent.has(map))) {
-        const mesh = waiting.shift()
-        sent.add(mesh)
-        size += shapeSize(mesh)
-        lump.push(mesh)
-      }
-      draw(lump, false)
-      // On phones that pixel was drawn on the page itself, so the view is redrawn before it shows.
-      if (coarse) invalidate()
+      draw(lumpOf(waiting, ({ material }) => texturesOf(material).every((map) => sent.has(map))), false)
+      // Without effects that pixel was drawn on the page itself, so the view is redrawn before it shows.
+      if (page.plain) invalidate()
       soon(part)
     }
     part()
@@ -236,20 +322,21 @@ function warmUp({ gl, scene, list, time, invalidate }) {
 }
 
 const REST = 220 // ms without a step before the picture is drawn sharp again
-const coarse = window.matchMedia('(pointer: coarse)').matches
 const base = import.meta.env.BASE_URL
 const guideUrl = `${base}models/avatar.glb`
 const treeUrls = ['a', 'b', 'c'].map((n) => `${base}models/tree-${n}.glb`)
 
-function groundGeometry() {
+async function groundGeometry(rest) {
   const g = new PlaneGeometry(520, 960, 104, 192)
   g.rotateX(-Math.PI / 2)
   g.translate(0, -0.06, -300)
+  await rest()
   // The sports ground and the passage under the bridge lie below the road, so the land is left open there.
   const open = (x, z) => [GROUND, PASSAGE].some(({ x0, x1, z0, z1 }) => x >= x0 && x <= x1 && z >= z1 && z <= z0)
   const corners = g.index.array
   const kept = []
   for (let i = 0; i < corners.length; i += 3) {
+    if (i % 6000 === 0) await rest()
     const middle = (axis) => (axis.call(g.attributes.position, corners[i]) + axis.call(g.attributes.position, corners[i + 1]) + axis.call(g.attributes.position, corners[i + 2])) / 3
     const x = middle(g.attributes.position.getX)
     const z = middle(g.attributes.position.getZ)
@@ -261,6 +348,7 @@ function groundGeometry() {
   const { position, uv } = g.attributes
   const colors = new Float32Array(position.count * 3)
   for (let i = 0; i < position.count; i++) {
+    if (i % 2000 === 0) await rest()
     const x = position.getX(i)
     const z = position.getZ(i)
     uv.setXY(i, x, z)
@@ -274,23 +362,42 @@ function groundGeometry() {
 }
 
 // All files are asked for at once. index.html does so even before this script is there.
-const load = (loader, url) => loader.loadAsync(url)
-const files = (async () => {
-  const pictures = new ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+// The loader of three.js for pictures reads them in a way that Chrome sometimes breaks off when a file is still arriving.
+const pictures = {
+  async loadAsync(url) {
+    const answer = await fetch(url)
+    if (!answer.ok) throw new Error(`${url}: ${answer.status}`)
+    return createImageBitmap(new Blob([await answer.arrayBuffer()]), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  },
+}
+
+// On a poor line one of them may break off on the way. Without it there would be no campus at all, so it is asked for again.
+async function load(loader, url, tries = 3) {
+  try {
+    return await loader.loadAsync(url)
+  } catch (error) {
+    if (tries < 2) throw error
+    await pause(700)
+    return load(loader, url, tries - 1)
+  }
+}
+const files = (() => {
   const models = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const names = Object.keys(textureUrls)
-  const [bitmaps, gltfs, figure, font] = await Promise.all([
-    Promise.all(names.map((name) => load(pictures, textureUrls[name]))), Promise.all(treeUrls.map((url) => load(models, url))), load(models, guideUrl), load(new FontLoader(), `${base}fonts/sign.json`),
-  ])
-  return { bitmaps: Object.fromEntries(names.map((name, i) => [name, bitmaps[i]])), gltfs, figure, font }
+  return {
+    pictures: Object.fromEntries(Object.entries(textureUrls).map(([name, url]) => [name, load(pictures, url)])),
+    trees: Promise.all(treeUrls.map((url) => load(models, url))),
+    guide: load(models, guideUrl),
+    font: load(new FontLoader(), `${base}fonts/sign.json`),
+  }
 })()
-files.catch(() => {}) // told to the page below
+for (const file of [files.trees, files.guide, files.font, ...Object.values(files.pictures)]) file.catch(() => {}) // told to the page below
 
 export function Campus({ reducedMotion }) {
   const gl = useThree((state) => state.gl)
   const sky = useMemo(createSkyMaterial, [])
   const [light, setLight] = useState(null)
   const [found, setFound] = useState(null)
+  const [figure, setFigure] = useState(null)
   // The light of the sky needs none of the files, so it is begun while they are on their way.
   useEffect(() => {
     setSky(sky, TIMES[useWalk.getState().time])
@@ -303,22 +410,42 @@ export function Campus({ reducedMotion }) {
   }, [gl, sky])
   useEffect(() => {
     let cancelled = false
+    const failed = (error) => cancelled || setFound(() => {
+      throw error
+    })
+    // Most of the work needs no files, so it is done while they are on their way. A picture is put onto its surfaces once it
+    // is there; the campus can be built and its shaders made without it.
     const make = async () => {
-      const { bitmaps, gltfs, figure, font } = await files
       // Piece by piece: the page follows the visitor's scrolling meanwhile.
       const rest = breaks()
-      const m = await createMaterials(texturesFrom(bitmaps), rest)
+      const textures = emptyTextures()
+      const m = await createMaterials(textures, rest)
+      const surfaces = Object.values(m)
+      sendTextures(gl, surfaces)
+      const arrived = {}
+      for (const [name, file] of Object.entries(files.pictures)) {
+        arrived[name] = file.then((bitmap) => {
+          const { source } = textures[name]
+          source.data = bitmap
+          for (const texture of new Set(surfaces.flatMap(texturesOf))) if (texture.source === source) texture.needsUpdate = true
+        })
+      }
+      const pictures = Promise.all(Object.values(arrived)).then(() => sendTextures(gl, surfaces))
+      pictures.catch(failed)
       await rest()
-      const plants = await createPlants(gltfs, rest)
-      if (!cancelled) setFound({ assets: { m, plants, font }, figure })
+      const ground = await groundGeometry(rest)
+      const plants = await createPlants(files.trees, rest)
+      const font = await files.font
+      if (!cancelled) setFound({ assets: { m, plants, font, emblem: arrived.emblem }, ground, pictures })
+      // His file is the largest by far. The campus does not wait for him, only the first picture does.
+      const guide = await files.guide
+      if (!cancelled) setFigure(guide)
     }
-    make().catch((error) => cancelled || setFound(() => {
-      throw error
-    }))
+    make().catch(failed)
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [gl])
   useEffect(() => {
     let timer
     const stop = useWalk.subscribe((s, prev) => {
@@ -333,31 +460,31 @@ export function Campus({ reducedMotion }) {
       useWalk.setState({ resting: true })
     }
   }, [])
-  return light && found && <Grounds reducedMotion={reducedMotion} sky={sky} light={light} {...found} />
+  return light && found && <Grounds reducedMotion={reducedMotion} sky={sky} light={light} figure={figure} {...found} />
 }
 
-const texturesFrom = (bitmaps) =>
-  Object.fromEntries(Object.entries(bitmaps).map(([name, bitmap]) => {
-    const texture = new Texture(bitmap)
+const emptyTextures = () =>
+  Object.fromEntries(Object.keys(textureUrls).map((name) => {
+    const texture = new Texture()
     texture.flipY = false
-    texture.needsUpdate = true
     return [name, texture]
   }))
 
-function Grounds({ reducedMotion, sky, light, assets, figure }) {
+function Grounds({ reducedMotion, sky, light, assets, figure, ground, pictures }) {
   const { scene, gl, camera, invalidate, advance } = useThree()
   const time = useWalk((state) => state.time)
-  const ground = useMemo(groundGeometry, [])
   const [built, setBuilt] = useState([])
   const air = useMemo(() => createAirView(), [])
-  const guide = useMemo(() => createGuide(figure), [figure])
+  const guide = useMemo(() => figure && createGuide(figure), [figure])
 
   const sun = useRef(null)
   const pointer = useRef(new Vector2())
   const look = useRef(new Vector2())
-  const pace = useRef({ frames: -4, time: 0, at: 0, walking: false })
+  const at = useRef(0)
+  const shaded = useRef(false)
   const flow = useRef(0)
   const compiling = useRef(false)
+  const sender = useRef(null)
   const life = useMemo(() => createLife(), [])
   const temp = useMemo(() => ({ target: new Vector3(), centre: new Vector3(Infinity, 0, 0), next: new Vector3(), view: new Frustum(), matrix: new Matrix4(), pool: new Sphere() }), [])
 
@@ -394,6 +521,8 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
     set(useWalk.getState().time)
     let gone = false
     light.ready.then(() => gone || set(useWalk.getState().time))
+    // The campus as a whole never moves, see standStill.
+    scene.matrixAutoUpdate = false
     // The sun is still, so its shadows are redrawn only when the walk moves on.
     gl.shadowMap.autoUpdate = false
     invalidate()
@@ -416,7 +545,10 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
   // the bar at the bottom can take them far away before everything stands.
   useEffect(() => {
     let cancelled = false
-    sendTextures(gl, [guide.object])
+    // The driver takes longest over the shader of the water, so it gets that first.
+    const first = waterDisc(waterMaterial({ at: [0, 0, 0], radius: 1, depth: 1, bed: '#000000', absorb: [1, 1, 1] }), [0, 0, 0], 1, 3)
+    compile(gl, first, camera, scene).catch(() => {})
+    const early = (sender.current = createSender(gl, scene, camera))
     const waiting = [...places]
     const done = []
     const rank = (p) => {
@@ -457,6 +589,7 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
       if (cancelled) return
       addLamps(object)
       addOutlines(object)
+      standStill(object)
       // Grass and woods join a picture that is already there, so they come once their shaders are ready. Every other place
       // is shown at once: the visitor may be waiting for it.
       if (compiling.current && late.includes(place) && here() <= AIR) {
@@ -465,7 +598,11 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
         object.userData.made = true
       }
       // The driver starts on the shaders at once; the picture waits for all of them, see below.
-      if (!compiled) compile(gl, object, camera, scene).catch(() => {})
+      if (!compiled) {
+        compile(gl, object, camera, scene).catch(() => {})
+        sendTextures(gl, materialsIn([object]))
+        early.send(object)
+      }
       if (place.id === 'cover' && !reducedMotion && useWalk.getState().canvasReady && seen(place, here())) object.userData.grown = 0
       done.push({ ...place, object })
       setBuilt((list) => [...list, { ...place, object }])
@@ -476,32 +613,48 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
     Promise.race([boardFont().catch(() => {}), soon]).then(next)
     return () => {
       cancelled = true
+      early.dispose()
       clearLamps()
       setBuilt([])
     }
-  }, [assets, gl, camera, scene, guide, reducedMotion])
+  }, [assets, gl, camera, scene, reducedMotion])
 
+  useEffect(() => {
+    if (!guide) return
+    compile(gl, guide.object, camera, scene).catch(() => {})
+    sendTextures(gl, materialsIn([guide.object]))
+    return () => guide.dispose()
+  }, [guide, gl, camera, scene])
+
+  const [whole, setWhole] = useState(false)
   useEffect(() => {
     redrawShadows(gl)
     invalidate()
     const here = useWalk.getState().progress * totalLength
     const needed = places.filter((p) => awaited(p, here)).length
     const have = built.filter((p) => awaited(p, here)).length
-    if (!built.length || have !== needed || useWalk.getState().compiled) return
+    if (guide && built.length && have === needed) setWhole(true)
+  }, [built, gl, invalidate, guide])
 
+  // Everything that the first picture needs is there, so now it is made. Places that join later leave that alone.
+  useEffect(() => {
+    if (!whole || useWalk.getState().compiled) return
     // Compiling every shader up front lets the driver work on them in parallel.
     compiling.current = true
     let cancelled = false
     const shadows = shadowKinds(gl, scene, true)
     const others = shadowKinds(gl, scene, false)
-    const shown = built.filter((p) => awaited(p, here)).map(({ object }) => object)
-    Promise.all([compile(gl, scene, camera), compile(gl, guide.shadowShapes, camera, null, new WebGLRenderTarget(1, 1)), shadows.prepare(camera), waitFor.effects, light.ready, sendTextures(gl, [...shown, ...scene.children.filter((o) => o.isMesh), guide.object])]).finally(() => {
-      if (!cancelled) shadows.draw()
+    Promise.all([compile(gl, scene, camera), compile(gl, guide.shadowShapes, camera, null, new WebGLRenderTarget(1, 1)), shadows.prepare(camera), waitFor.effects, light.ready, pictures, sendTextures(gl, materialsIn(scene.children.filter((o) => o.isMesh))), sender.current.send(new Group())]).catch(() => {}).then(async () => {
+      await shadows.draw(() => cancelled)
       shadows.dispose()
-      if (!cancelled) useWalk.setState({ compiled: true })
+      if (cancelled) return others.dispose()
+      sender.current.dispose()
+      useWalk.setState({ compiled: true })
       // The places further on need these. The first picture goes ahead of them.
-      return pause(500).then(() => others.prepare(camera)).catch(() => {}).then(() => {
-        if (useWalk.getState().compiled) others.draw()
+      const next = ahead(assets.m)
+      return pause(120).then(() => cancelled || compile(gl, next, camera, scene)).then(() => others.prepare(camera)).catch(() => {}).then(async () => {
+        for (const mesh of next.children) if (mesh.isInstancedMesh) mesh.dispose()
+        await others.draw(() => cancelled || !useWalk.getState().compiled)
         others.dispose()
         invalidate()
       })
@@ -509,7 +662,7 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
     return () => {
       cancelled = true
     }
-  }, [built, gl, scene, camera, invalidate, guide, light])
+  }, [whole, gl, scene, camera, invalidate, guide, light, assets, pictures])
 
   // Any sign of the visitor wakes the campus up again.
   useEffect(() => {
@@ -548,8 +701,22 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
     timer = setTimeout(next, 100)
     return () => clearTimeout(timer)
   }, [canvasReady, built, air, invalidate])
+  // Shadows are soft, so for them plants with fewer and larger leaves will do.
+  useEffect(() => {
+    const { shadowMap } = gl
+    const { render } = shadowMap
+    shadowMap.render = (...how) => {
+      if (!shadowMap.needsUpdate) return
+      air.shade(true)
+      try {
+        render.apply(shadowMap, how)
+      } finally {
+        air.shade(false)
+      }
+    }
+    return () => (shadowMap.render = render)
+  }, [gl, air])
   useEffect(() => () => air.dispose(), [air])
-  useEffect(() => () => guide.dispose(), [guide])
   useEffect(() => {
     voice.wake = () => {
       life.seen()
@@ -589,21 +756,9 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
   }, [invalidate, reducedMotion])
 
   useFrame(({ camera, size, gl }, delta) => {
-    // A walk that stays under about 38 frames a second gives up some quality, and the slower it is the more at once.
-    // Only a frame that follows another one of the walk counts: the time before it is not a rest, and running water
-    // is drawn at its own, slower pace. Longer gaps than half a second are one-off loads.
     const s = useWalk.getState().progress * totalLength
-    const walking = s !== pace.current.at
-    pace.current.at = s
-    if (walking && pace.current.walking && delta < 0.5 && ++pace.current.frames > 0) pace.current.time += delta
-    pace.current.walking = walking
-    const { frames, time: spent } = pace.current
-    // Ten frames are enough to tell when it is far too slow.
-    if (frames === 30 || (frames === 10 && spent > 0.45)) {
-      const each = spent / frames
-      if (each > 0.026) saveMore(each > 0.06 ? 3 : each > 0.04 ? 2 : 1)
-      Object.assign(pace.current, { frames: -12, time: 0 })
-    }
+    const walking = s !== at.current
+    at.current = s
 
     const { target, centre, next, view, matrix, pool } = temp
 
@@ -651,6 +806,7 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
       if (visible && object.userData.grown < 1) {
         object.userData.grown = Math.min(1, object.userData.grown + Math.min(delta, 0.05) / GROWS)
         object.scale.y = MathUtils.smootherstep(object.userData.grown, 0, 1) || 0.001
+        object.updateMatrixWorld(true)
         invalidate()
       }
       // Places with moving parts follow the scroll too.
@@ -658,9 +814,10 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
     }
 
     air.update(camera, s > AIR, (2 * Math.tan(MathUtils.degToRad(fov / 2))) / gl.domElement.height)
-    guide.update({ s, delta, camera, clock: waterTime.value, calm: reducedMotion, upright: portrait / 0.7 })
+    guide?.update({ s, delta, camera, clock: waterTime.value, calm: reducedMotion, upright: portrait / 0.7 })
     carryVoice(camera, size)
-    guide.shade(gl, TIMES[useWalk.getState().time])
+    // On phones his shadow is one picture behind every other time, which nobody can tell.
+    if (!phone || !walking || (shaded.current = !shaded.current)) guide?.shade(gl, TIMES[useWalk.getState().time])
 
     // Shadows cover the area ahead of the walker.
     next.subVectors(target, camera.position).setY(0).normalize().multiplyScalar(26).add(camera.position)
@@ -680,7 +837,7 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
     if (reducedMotion) return
     if (walking) life.seen()
     waterTime.value = (waterTime.value + Math.min(delta, 0.1)) % 3600
-    if (coarse) setWaterPixels(gl.domElement.height)
+    if (page.plain) setWaterPixels(gl.domElement.height)
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const inSight = (thing) => thing && camera.position.distanceTo(thing.centre) < (s > AIR ? 420 : thing.sight) && view.intersectsSphere(pool.set(thing.centre, thing.radius))
@@ -718,7 +875,7 @@ function Grounds({ reducedMotion, sky, light, assets, figure }) {
         shadow-normalBias={0.05}
       />
       <mesh geometry={ground} material={assets.m.grass} receiveShadow />
-      <primitive object={guide.object} />
+      {guide && <primitive object={guide.object} />}
       {lampGlow && <primitive object={lampGlow} visible={time !== 'day'} />}
       {built.map(({ id, object }) => (
         <primitive key={id} object={object} />

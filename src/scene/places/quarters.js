@@ -76,6 +76,7 @@ export async function buildQuarters({ m, plants, rest }) {
   await rest()
   // Boundary wall with a gateway
   for (const [x0, x1] of [[11, 24], [31, 125]]) {
+    await rest()
     kit.box(m.cream, x1 - x0, 1.7, 0.3, (x0 + x1) / 2, 0, -459)
     kit.box(m.concrete, x1 - x0, 0.18, 0.5, (x0 + x1) / 2, 1.7, -459)
   }

@@ -42,7 +42,7 @@ vec3 campusGrade(vec3 color, float exposure) {
   return pow(clamp(c, 0.0, 1.0), vec3(2.2));
 }`
 
-// Phones draw straight to the page, without effects: there the same grade is the tone mapping of every material.
+// Where the campus is drawn straight to the page, without effects (see `page` in shaders.js), the same grade is the tone mapping of every material.
 const EMPTY = 'vec3 CustomToneMapping( vec3 color ) { return color; }'
 if (ShaderChunk.tonemapping_pars_fragment.includes(EMPTY)) {
   ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace(

@@ -7,17 +7,15 @@ import { Figure, FIGURE } from './figure'
 // walking as it is standing still, with smooth edges, although fewer pixels are drawn each time.
 
 // With fewer pixels the graphics card takes coarser versions of the textures. Here it is told to take the finer ones, or
-// brick and paving would turn plain. Phones draw without this pass and need none of it.
-if (!window.matchMedia('(pointer: coarse)').matches) {
-  for (const [chunk, call, finer] of [
-    ['map_fragment', 'texture2D( map, vMapUv )', -0.9],
-    ['emissivemap_fragment', 'texture2D( emissiveMap, vEmissiveMapUv )', -0.9],
-    ['normal_fragment_maps', 'texture2D( normalMap, vNormalMapUv )', -0.6],
-  ]) {
-    const told = call.replace(' )', `, ${finer} )`)
-    if (ShaderChunk[chunk].includes(call)) ShaderChunk[chunk] = ShaderChunk[chunk].replaceAll(call, told)
-    else if (!ShaderChunk[chunk].includes(told)) console.warn(`gather: ${chunk} has changed`)
-  }
+// brick and paving would turn plain.
+for (const [chunk, call, finer] of [
+  ['map_fragment', 'texture2D( map, vMapUv )', -0.9],
+  ['emissivemap_fragment', 'texture2D( emissiveMap, vEmissiveMapUv )', -0.9],
+  ['normal_fragment_maps', 'texture2D( normalMap, vNormalMapUv )', -0.6],
+]) {
+  const told = call.replace(' )', `, ${finer} )`)
+  if (ShaderChunk[chunk].includes(call)) ShaderChunk[chunk] = ShaderChunk[chunk].replaceAll(call, told)
+  else if (!ShaderChunk[chunk].includes(told)) console.warn(`gather: ${chunk} has changed`)
 }
 
 const vertexShader = /* glsl */ `

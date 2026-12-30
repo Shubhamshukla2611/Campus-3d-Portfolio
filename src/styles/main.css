@@ -58,6 +58,11 @@ ol {
   outline-offset: 4px;
 }
 
+.walk-canvas {
+  position: fixed;
+  inset: 0;
+}
+
 /* What is up until the campus stands, see Opening.jsx */
 .film {
   position: fixed;
@@ -80,6 +85,16 @@ ol {
 
 .film > video {
   opacity: 0;
+}
+
+/* On phones the bar with the address comes and goes while one scrolls. The picture keeps its size, as every new one would
+   make the walk stumble. */
+@media (pointer: coarse) {
+  .film,
+  .walk-canvas {
+    bottom: auto;
+    height: 100lvh;
+  }
 }
 
 /* Someone who comes back to a place further on, until the first script has taken them there */
@@ -112,10 +127,6 @@ ol {
   transition: opacity 0.5s 0.4s;
 }
 
-.walk-canvas {
-  position: fixed;
-  inset: 0;
-}
 
 .walk-canvas > div {
   opacity: 0;

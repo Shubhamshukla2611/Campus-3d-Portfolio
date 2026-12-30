@@ -53,7 +53,7 @@ function mirrored(piece) {
 }
 
 // Seen from the front with the road at x = 0 and the tower running away towards +x.
-function tower(kit, m) {
+async function tower(kit, m, rest) {
   const inner = 9
   const w = 17
   const depth = 17
@@ -62,16 +62,19 @@ function tower(kit, m) {
   kit.box(m.hostel, w, HEIGHT, depth, cx, 0, cz)
   kit.box(m.maroon, w + 0.24, 3, depth + 0.24, cx, 0, cz)
   kit.box(m.grey, w + 0.4, 0.55, depth + 0.4, cx, HEIGHT - 0.1, cz)
+  await rest()
   kit.box(m.hostel, 5, 3.2, 6, cx, HEIGHT, cz)
   kit.box(m.grey, 5.4, 0.3, 6.4, cx, HEIGHT + 3.2, cz)
   // Tall panel nearest the road; the mural hangs here
   kit.box(m.hostel, 6.2, HEIGHT + 1.6, 1.4, inner + 3.1, 0, FRONT + 0.5)
   kit.box(m.grey, 6.5, 0.4, 1.7, inner + 3.1, HEIGHT + 1.6, FRONT + 0.5)
+  await rest()
   kit.box(m.maroon, 6.4, 3, 1.6, inner + 3.1, 0, FRONT + 0.5)
   // Fins between the balconies
   for (const dx of [9.45, 11.95, 14.45, 16.8]) kit.box(m.hostel, 0.5, HEIGHT + 0.5, 1.3, inner + dx, 0, FRONT + 0.6)
 
   for (let f = 0; f < FLOORS; f++) {
+    await rest()
     const y = f * STOREY + 0.5
     // Open stairwell
     kit.box(m.hall, 2.7, 2.1, 0.12, inner + 7.8, y + 0.9, FRONT + 0.02)
@@ -97,6 +100,7 @@ function tower(kit, m) {
   }
   // Wing that steps down floor by floor on the outer side
   for (let i = 0; i < 5; i++) {
+    await rest()
     const floors = FLOORS - 1 - i * 2
     if (floors < 1) break
     const x = inner + w + 1.9 + i * 3.8
@@ -112,7 +116,9 @@ function tower(kit, m) {
     }
   }
   // The outermost column that still has a floor carries the stairs there.
+  await rest()
   for (let f = 1; f < FLOORS - 1; f++) {
+    await rest()
     const column = Math.floor((FLOORS - 2 - f) / 2)
     flight(kit, m, inner + w + 1.9 + column * 3.8 + 0.7, f * STOREY + 0.5, FRONT - 1.08)
   }
@@ -189,13 +195,15 @@ function patch(kit, m, plants, s) {
   addPlants(kit, m.leafDense, plants.bush, [place(s * (x + 0.6), 0.1, z + 0.5, s, 0.55), place(s * (x - 0.7), 0.1, z - 0.5, s, 0.45)])
 }
 
-function yard(kit, m, plants) {
+async function yard(kit, m, plants, rest) {
   const { half, from, to } = YARD
   kit.box(m.yardSlab, half * 2, 0.1, from - to, 0, -0.06, (from + to) / 2)
   // Joints between the slabs of concrete
   for (let z = from - 5; z > to; z -= 5) kit.box(m.slate, half * 2, 0.1, 0.035, 0, -0.046, z)
   for (const x of [-4.2, 0, 4.2]) kit.box(m.slate, 0.035, 0.1, from - to, x, -0.045, (from + to) / 2)
+  await rest()
   for (const s of [-1, 1]) {
+    await rest()
     yardWall(kit, m, s)
     corner(kit, m, s, -350.6, -1)
     corner(kit, m, s, -409.4, 1)
@@ -218,17 +226,17 @@ export async function buildHostels({ m, plants, rest }) {
   kit.box(m.asphalt, 13, 0.1, -350.3 - YARD.from, 0, -0.065, (YARD.from - 350.3) / 2).box(m.asphalt, 7.6, 0.1, YARD.to + 446.5, 0, -0.07, (YARD.to - 446.5) / 2)
   kit.kerb(m, -3.9, -409.6, -3.9, -446).kerb(m, 3.9, -409.6, 3.9, -446)
   await rest()
-  yard(kit, m, plants)
+  await yard(kit, m, plants, rest)
 
   await rest()
   // Boys on the left, girls on the right. The left tower is the right one mirrored.
   const right = new Kit()
-  tower(right, m)
+  await tower(right, m, rest)
   await rest()
   kit.absorb(right)
   await rest()
   const left = new Kit()
-  tower(left, m)
+  await tower(left, m, rest)
   await rest()
   for (const [material, list] of left.parts) for (const g of list) kit.add(material, mirrored(g))
   await rest()

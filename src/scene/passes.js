@@ -3,11 +3,21 @@ import { Frustum, Matrix4, Quaternion, Vector2, Vector3 } from 'three'
 import { useWalk } from '../store/useWalk'
 import { guideShadow } from './lamps'
 import { lifeTime } from './life'
+import { phone } from './shaders'
 
 // The contact shadows (N8AO) leave out what is covered by glass, water and glows. For that the library goes through the
 // whole campus four times and draws it twice more for every picture. Here only see-through things that are in view are
 // drawn again, and where there are none, which is most of the walk, nothing is. The picture stays the same.
 export function lighten(pass) {
+  // Which of four points it takes is looked up in a list, and the driver spends a third of a second on making a shader of
+  // that. Asked for one by one it is the same picture.
+  const { material } = pass.depthDownsampleQuad ?? {}
+  if (material) material.fragmentShader = material.fragmentShader.replace(/int chosenIndex = 0;[^]*?(?=gNormal = )/, `
+        vec2 chosenUv = depth00 == targetDepth ? uvSamples[0] : depth10 == targetDepth ? uvSamples[1] : depth01 == targetDepth ? uvSamples[2] : uvSamples[3];
+        vec3 chosenPos = getWorldPos(targetDepth, chosenUv);
+        vec3 chosenNormal = computeNormal(chosenPos, chosenUv);
+        gl_FragColor = vec4(depthAtCenter(targetDepth, chosenPos, chosenNormal), 0.0, 0.0, 1.0);
+        `)
   const frustum = new Frustum()
   const matrix = new Matrix4()
   let known = []
@@ -147,7 +157,7 @@ export function resizable(composer, gather) {
 const AHEAD = 3
 const NEARBY = 0.4 // what a metre onward takes away at the edges, as a share of the picture
 const WIDEST = 0.2
-const FAR = 1.5 // metres walked during one picture; more is a leap, and is drawn at once
+const FAR = phone ? 2.5 : 1.5 // metres walked during one picture; more is a leap, and is drawn at once
 const CALL = 1500 // what drawing one more shape costs, in triangles
 const FIRST = 0.5 // share of the shapes that is drawn in the first part
 

@@ -55,10 +55,9 @@ export function breaks() {
   let since = performance.now()
   return async () => {
     // While someone walks there is only a little time left in every picture, and the next one comes first.
-    const { resting, canvasReady } = useWalk.getState()
+    const { resting } = useWalk.getState()
     const walking = !resting
-    // Before the campus is there, nothing moves unless someone scrolls.
-    if (performance.now() - since < (walking ? 7 : canvasReady ? 14 : 45)) return
+    if (performance.now() - since < (walking ? 7 : 14)) return
     await new Promise((done) => (walking ? requestAnimationFrame(() => soon(done)) : soon(done)))
     since = performance.now()
   }

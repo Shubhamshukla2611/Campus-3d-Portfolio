@@ -158,7 +158,10 @@ export async function buildSeated(kit, m, plants, at, rest) {
 
   const back = -0.98
   for (const x of [-1.06, 1.06]) b.absorb(woodenBench(m), place(x, HEIGHT, back))
-  for (const { x, turn, ...pose } of FIGURES) b.absorb(seated(m, pose), place(x, HEIGHT + SEAT, back + 0.03, turn, 1.08))
+  for (const { x, turn, ...pose } of FIGURES) {
+    await rest()
+    b.absorb(seated(m, pose), place(x, HEIGHT + SEAT, back + 0.03, turn, 1.08))
+  }
   await rest()
 
   // Pale trunks of the old peepal, close together, and the dark one leaning out at the end with its painted band
@@ -183,6 +186,7 @@ export async function buildSeated(kit, m, plants, at, rest) {
   bowlLamp(b, m, -3.25, -0.35)
   b.box(m.green, 0.2, 0.3, 0.14, -3.13, 0.75, -0.3)
   for (const [x, z, h] of [[4.7, -3.3, 8.4], [-4.7, -3.6, 9.4]]) {
+    await rest()
     b.cylinder(m.silver, 0.085, h, x, 0, z, { top: 0.055, sides: 10 })
     b.box(m.silver, 0.7, 0.05, 0.05, x - 0.3, h - 1.6, z).box(m.paint, 0.2, 0.16, 0.34, x - 0.62, h - 1.78, z + 0.06)
   }
@@ -194,6 +198,7 @@ export async function buildSeated(kit, m, plants, at, rest) {
   const spots = { purple: [], green: [], tuft: [], shrub: [] }
   const put = (kind, x, z, size) => spots[kind].push(at.clone().multiply(place(x, HEIGHT, z, 0, size)))
   for (let i = 0; i < 330; i++) {
+    await rest()
     const a = rnd() * Math.PI * 2
     const d = 0.55 + rnd() * 0.36
     const [x, z] = [Math.sin(a) * d * WIDE, -DEEP + Math.cos(a) * d * DEEP]

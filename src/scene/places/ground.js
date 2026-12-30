@@ -101,6 +101,7 @@ export async function buildGround({ m, plants, rest }) {
   // Running track: two straights joined by half rings
   const [inner, outer] = [26.5, 33.5]
   for (const s of [-1, 1]) {
+    await rest()
     kit.box(m.terracotta, 78, 0.05, outer - inner, CX, -0.045, CZ + (s * (inner + outer)) / 2)
     kit.add(m.terracotta, new RingGeometry(inner, outer, 48, 1, s > 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI), place(CX + s * 39, 0.005, CZ, 0, 1, -Math.PI / 2))
     for (let lane = 0; lane <= 6; lane++) {
@@ -114,6 +115,7 @@ export async function buildGround({ m, plants, rest }) {
   // Football pitch
   const line = (w, d, x, z) => kit.box(m.line, w, 0.03, d, x, 0, z)
   for (const s of [-1, 1]) {
+    await rest()
     line(HALF_X * 2, 0.12, CX, CZ + s * HALF_Z)
     line(0.12, HALF_Z * 2, CX + s * HALF_X, CZ)
     line(0.12, 22, CX + s * (HALF_X - 11), CZ)
@@ -123,6 +125,7 @@ export async function buildGround({ m, plants, rest }) {
   }
   line(0.12, HALF_Z * 2, CX, CZ)
   for (let i = 0; i < 48; i++) {
+    await rest()
     const a = (i / 48) * Math.PI * 2
     kit.box(m.line, 0.12, 0.03, 0.98, CX + Math.cos(a) * 7.3, 0, CZ + Math.sin(a) * 7.3, -a)
   }
@@ -133,6 +136,7 @@ export async function buildGround({ m, plants, rest }) {
   kit.box(m.white, 54, 0.25, 6.4, CX, 6.6, CZ - 40)
   for (let i = 0; i < 8; i++) kit.box(m.white, 0.25, 6.6, 0.25, CX - 26 + i * 7.43, 0, CZ - 42.4)
   for (const side of [-1, 1]) {
+    await rest()
     for (const s of [-1, 1]) {
       // No mast at the corner where the walk comes in.
       if (side > 0 && s > 0) continue
@@ -167,6 +171,7 @@ export async function buildGround({ m, plants, rest }) {
   for (const s of [-1, 1]) land.box(m.concrete, 0.26, 0.22, 5.8, STAIR_X + s * 4.12, -0.05, -457.2)
   await rest()
   for (const [x0, x1] of [[-164, STAIR_X - 4.3], [STAIR_X + 4.3, -5.2]]) {
+    await rest()
     for (const y of [0.5, 1]) land.box(m.green, x1 - x0, 0.06, 0.06, (x0 + x1) / 2, y, GROUND.z0 - 0.15)
     const n = Math.round((x1 - x0) / 2.4)
     for (let i = 0; i <= n; i++) land.box(m.green, 0.08, 1.05, 0.08, x0 + ((x1 - x0) * i) / n, 0, GROUND.z0 - 0.15)

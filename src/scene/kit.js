@@ -28,12 +28,28 @@ export const place = (x, y, z, ry = 0, scale = 1, rx = 0, rz = 0) =>
 // A shape on its way into a building: bare lists of numbers, three corners to a triangle. A campus takes tens of thousands
 // of them while the visitor waits, and geometries of three.js cost several times as much to make.
 const SIZES = { position: 3, normal: 3, uv: 2 }
+
+// Their numbers are cut from a few large blocks. With memory of its own for every little list, the browser stops the page
+// for up to a second to clear them all away again.
+const BLOCK = 1 << 18
+let block = new Float32Array(0)
+let used = 0
+function floats(length) {
+  if (length > BLOCK / 8) return new Float32Array(length)
+  if (used + length > block.length) [block, used] = [new Float32Array(BLOCK), 0]
+  return block.subarray(used, (used += length))
+}
+const copy = (list) => {
+  const own = floats(list.length)
+  own.set(list)
+  return own
+}
 const turning = new Matrix3()
 
 function moved({ position, normal, uv }, matrix) {
   if (!matrix) return { position, normal, uv }
   const e = matrix.elements
-  const to = new Float32Array(position.length)
+  const to = floats(position.length)
   for (let i = 0; i < to.length; i += 3) {
     const [x, y, z] = [position[i], position[i + 1], position[i + 2]]
     to[i] = e[0] * x + e[4] * y + e[8] * z + e[12]
@@ -41,7 +57,7 @@ function moved({ position, normal, uv }, matrix) {
     to[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]
   }
   const n = turning.getNormalMatrix(matrix).elements
-  const faces = new Float32Array(normal.length)
+  const faces = floats(normal.length)
   for (let i = 0; i < faces.length; i += 3) {
     const [x, y, z] = [normal[i], normal[i + 1], normal[i + 2]]
     const a = n[0] * x + n[3] * y + n[6] * z
@@ -60,11 +76,11 @@ function pieceOf({ index, attributes }) {
   for (const [name, size] of Object.entries(SIZES)) {
     const { array } = attributes[name]
     if (!index) {
-      piece[name] = new Float32Array(array)
+      piece[name] = copy(array)
       continue
     }
     const corners = index.array
-    const values = (piece[name] = new Float32Array(corners.length * size))
+    const values = (piece[name] = floats(corners.length * size))
     for (let i = 0; i < corners.length; i++) for (let c = 0; c < size; c++) values[i * size + c] = array[corners[i] * size + c]
   }
   return piece
@@ -87,8 +103,8 @@ export function joined(pieces) {
 // Texture coordinates in metres, so one material fits boxes of any size.
 const unit = pieceOf(new BoxGeometry(1, 1, 1))
 function boxPiece(w, h, d) {
-  const position = unit.position.slice()
-  const uv = unit.uv.slice()
+  const position = copy(unit.position)
+  const uv = copy(unit.uv)
   for (let i = 0; i < 36; i++) {
     position[i * 3] *= w
     position[i * 3 + 1] *= h
@@ -130,7 +146,7 @@ export class Kit {
 
   // shape: a geometry, or a piece of another kit
   add(material, shape, matrix) {
-    const piece = shape.isBufferGeometry ? pieceOf(shape) : { ...shape, uv: shape.uv.slice() }
+    const piece = shape.isBufferGeometry ? pieceOf(shape) : { ...shape, uv: copy(shape.uv) }
     return this.take(material, moved(piece, matrix))
   }
 

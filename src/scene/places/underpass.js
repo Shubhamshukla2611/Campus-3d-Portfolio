@@ -125,18 +125,20 @@ function room(b, m, from, to) {
   b.box(m.ceiling, w, 0.06, ROOM, mid, 2.9, -THICK - ROOM / 2)
 }
 
-function shops(m) {
+async function shops(m, rest) {
   const b = new Kit()
   // Left to right: shop 3 with its window and open door, then shop 4 with a shut door and its window
   const [ticket, door, shut, small] = [[-2.02, -1.17, 0.95, 1.9], [-1, 0.45, 0, 2.3], [1.45, 2.25, 0, 2.15], [2.45, 2.95, 1.1, 1.75]]
   wall(b, m.warmBrick, [ticket, door, shut, small])
   lattice(b, m, ...ticket)
   lattice(b, m, ...small)
+  await rest()
   doorFrame(b, m.cream, door[0], door[1], door[3])
   doorFrame(b, m.cream, shut[0], shut[1], shut[3])
   b.box(m.cream, 0.68, 2.08, 0.05, 1.85, 0.02, -0.1).box(m.gate, 0.16, 0.03, 0.03, 2.05, 1.05, -0.06).box(m.silver, 0.06, 0.08, 0.04, 2.05, 0.97, -0.05)
   // The channel shutters stand gathered beside the doors, close to the wall
   channels(b, m, 0.5, 0.7, 2.35, 0.05, 0.02)
+  await rest()
   channels(b, m, 1.18, 1.4, 2.25, 0.055, 0.02)
   // The cable run along the top
   b.box(m.black, HALF * 2, 0.09, 0.08, 0, HEIGHT - 0.3, 0.04)
@@ -144,6 +146,7 @@ function shops(m) {
   b.box(m.paint, 0.24, 0.16, 0.01, 0.94, 1.72, 0.006).box(m.blue, 0.2, 0.28, 0.01, 0.94, 1.4, 0.006)
 
   room(b, m, -HALF + 0.05, 1)
+  await rest()
   b.box(m.dark, 1.85, HEIGHT - 0.1, 0.05, 1.98, 0, -0.45)
   // The door stands open into the shop
   b.box(m.cream, 0.05, 2.18, 1.2, 0.42, 0.03, -THICK - 0.62)
@@ -151,7 +154,9 @@ function shops(m) {
   b.box(m.wood, 2.1, 0.95, 0.5, -1.7, 0.04, -1.75).box(m.paint, 2.2, 0.05, 0.6, -1.7, 0.99, -1.75)
   b.box(m.paint, 0.7, 0.78, 0.6, 0, 0.04, -2.3).box(m.grey, 0.74, 0.2, 0.64, 0, 0.82, -2.3).box(m.dark, 0.6, 0.04, 0.5, 0, 1.02, -2.3)
   const stock = [m.blue, m.paint, m.orange, m.green, m.paint, m.redPaint, m.cream, m.blue, m.paint]
+  await rest()
   for (let shelf = 0; shelf < 4; shelf++) {
+    await rest()
     const y = 0.6 + shelf * 0.52
     b.box(m.wood, 3.7, 0.04, 0.36, -1.05, y, -THICK - ROOM + 0.24)
     for (let i = 0; i < 12; i++) b.box(stock[(i * 5 + shelf * 2) % stock.length], 0.24, 0.2 + ((i * 7 + shelf * 3) % 5) * 0.045, 0.24, -2.72 + i * 0.3, y + 0.04, -THICK - ROOM + 0.24)
@@ -160,6 +165,7 @@ function shops(m) {
   b.light([-0.9, 2.75, -1.8], { color: NEUTRAL, power: 13, reach: 9, day: 0.8 })
 
   addSign(b, 'STATIONERY · PHOTOCOPY', 2.7, 0.36, place(-0.75, 2.85, 0.02), { background: '#f3efe4', color: '#a3202a', size: 0.66 })
+  await rest()
   addSign(b, 'SHOP No. 3', 0.56, 0.24, place(-1.6, 2.2, 0.02), { background: '#b9bcbd', size: 0.62 })
   addSign(b, 'SHOP No. 4', 0.46, 0.2, place(2.7, 2.05, 0.02), { background: '#e8e8e2', size: 0.62 })
   serviceBoard(b, place(-2.55, 1.75, 0.02))
@@ -242,7 +248,7 @@ function menuPoster(b, m, x, y) {
   b.light([x, y + top + 0.1, 1.3], { color: SOFT, power: 13, reach: 5, towards: [0, -0.68, -0.73], cut: 0.1, soft: 0.5, day: 0.7 })
 }
 
-function gateway(m) {
+async function gateway(m, rest) {
   const b = new Kit()
   // The gate on the near side, the menu beside it
   const [from, to, head] = [-2.85, -0.35, 2.6]
@@ -250,10 +256,12 @@ function gateway(m) {
   wall(b, m.warmBrick, [[from, to, 0, head]])
   doorFrame(b, m.cream, from, to, head)
   channels(b, m, from + 0.12, mid - 0.03, head - 0.08, 0.16, -0.06)
+  await rest()
   channels(b, m, mid + 0.03, to - 0.12, head - 0.08, 0.16, -0.06)
   b.box(m.silver, 0.09, 0.11, 0.05, mid, 1.08, 0)
   b.box(m.black, HALF * 2, 0.09, 0.08, 0, HEIGHT - 0.3, 0.04)
   room(b, m, -HALF + 0.05, to + 0.3)
+  await rest()
   menuPoster(b, m, MID - MENU.at[2], MENU.at[1] - 0.03 + DEEP)
   addSign(b, 'CANTEEN', 2.1, 0.4, place(mid, 3.05, 0.02), { background: '#3a2430', color: '#f6efe2', size: 0.68 })
   return b
@@ -370,17 +378,19 @@ function planters(kit, m, plants) {
   addTrees(kit, plants, [{ x: 11.6, z: -301.4, height: 8.4 }, { x: -12, z: -300.4, height: 6.8 }])
 }
 
-export function buildUnderpass(kit, m, plants, font) {
+export async function buildUnderpass(kit, m, plants, font, rest) {
   ground(kit, m)
   bridgeFace(kit, m)
   festivalSign(kit, m, font)
+  await rest()
   planters(kit, m, plants)
-  kit.absorb(shops(m), place(FACE, 0.03 - DEEP, MID, -Math.PI / 2))
-  kit.absorb(gateway(m), place(-FACE, 0.03 - DEEP, MID, Math.PI / 2))
+  kit.absorb(await shops(m, rest), place(FACE, 0.03 - DEEP, MID, -Math.PI / 2))
+  kit.absorb(await gateway(m, rest), place(-FACE, 0.03 - DEEP, MID, Math.PI / 2))
 
   const [near, far] = [MID + HALF, MID - HALF]
   const width = 20 - FACE - THICK
   for (const s of [-1, 1]) {
+    await rest()
     const x = s * (FACE + THICK + width / 2)
     for (const z of [near - 0.1, far + 0.1]) kit.box(m.white, width, HEIGHT, 0.2, x, -DEEP, z)
     kit.box(m.concrete, 1, HEIGHT - DEEP, 6.6, s * 20, 0, Z)

@@ -13,9 +13,10 @@ const smooth = (a, b, x) => {
 }
 
 // Skin over a net of points, rows by columns, closed round the columns. uv: in units of the stone.
-function skin(rows, columns, at) {
+async function skin(rest, rows, columns, at) {
   const [points, uvs, index] = [[], [], []]
   for (let j = 0; j <= rows; j++) {
+    await rest()
     for (let i = 0; i <= columns; i++) {
       const { p, uv } = at(j / rows, i / columns)
       points.push(...p)
@@ -62,7 +63,7 @@ const hollows = [
   { left: [[0, 1.95], [0.5, 1.6], [1, 1.2]], right: [[0, 2.4], [0.5, 2.05], [1, 1.5]], deep: 0.24 },
   { left: [[0, 3.35], [0.5, 3.1], [1, 2.7]], right: [[0, 3.95], [0.5, 3.6], [1, 3.05]], deep: 0.27 },
 ]
-const skirt = () => skin(72, 300, (t, round) => {
+const skirt = (rest) => skin(rest, 72, 300, (t, round) => {
   const angle = round * Math.PI * 2 - Math.PI
   const { x: r, y } = bell.getPoint(t)
   let reach = 1
@@ -83,7 +84,7 @@ const SLIM = 0.76 // breadth of all bands, for a stone that is about as deep as 
 
 // A band of stone along a line. Each point: [x and y in the photo, how far to the front, half its breadth, half its
 // thickness, how far it is turned about its own line]. At turn 0 the broad side faces up or down and the edge the front.
-function band(points) {
+function band(points, rest) {
   const line = new CatmullRomCurve3(points.map(([px, py, z]) => new Vector3(...spot(px, py), z)), false, 'centripetal')
   const n = points.length - 1
   const between = (t, k) => {
@@ -94,7 +95,7 @@ function band(points) {
   const long = line.getLength()
   const rows = Math.max(24, Math.round(long * 90))
   const [front, side, up, p, tangent] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()]
-  return skin(rows, 40, (t, round) => {
+  return skin(rest, rows, 40, (t, round) => {
     line.getPoint(t, p)
     line.getTangent(t, tangent)
     front.set(0, 0, 1).addScaledVector(tangent, -tangent.z).normalize()
@@ -140,10 +141,10 @@ export async function marbleSculpture(m, rest) {
   const b = new Kit()
   await m.veined.map.userData.draw?.(rest)
   await rest()
-  b.add(m.veined, skirt())
+  b.add(m.veined, await skirt(rest))
   for (const points of bands) {
     await rest()
-    b.add(m.veined, band(points))
+    b.add(m.veined, await band(points, rest))
   }
   // Where all bands grow out of the waist
   b.add(m.veined, new SphereGeometry(1, 28, 20), place(...spot(515, 1020), 0, 0, [0.105, 0.062, 0.085]))

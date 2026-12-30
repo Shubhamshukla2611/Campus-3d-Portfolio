@@ -60,7 +60,8 @@ function Film() {
     }
     // The camera sees as much from top to bottom in every window, and more or less to the sides.
     const aim = ({ style }, s) => {
-      const aspect = window.innerWidth / window.innerHeight
+      const { clientWidth, clientHeight } = video.parentElement
+      const aspect = clientWidth / clientHeight
       const { shift, fov } = lensOf(s, aspect)
       const { fov: own } = lensOf(s, width / height)
       style.setProperty('--middle', `${50 + shift * 100}%`)

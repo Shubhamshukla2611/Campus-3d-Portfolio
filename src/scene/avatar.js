@@ -1,5 +1,5 @@
 import {
-  DepthTexture, Group, MathUtils, Matrix4, MeshBasicMaterial, NearestFilter, OrthographicCamera, Quaternion, Vector3, WebGLRenderTarget,
+  BufferAttribute, DepthTexture, Group, MathUtils, Matrix4, MeshBasicMaterial, NearestFilter, OrthographicCamera, Quaternion, Vector3, WebGLRenderTarget,
 } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { asideAt, sampleCamera, shownAt, standAt, turnNarrow } from '../data/route'
@@ -12,8 +12,7 @@ import { level, white } from './surface'
 
 // The guide: he walks a few metres ahead of the visitor, stops when the scrolling stops, turns round and shows what is
 // there. Where he is depends on the scroll alone; how he moves follows from how fast that place changes. He walks,
-// and runs when the visitor scrolls fast. On the flight to a far stop he fades from the picture and is there again when it
-// comes to rest.
+// and runs when the visitor scrolls fast. However fast that is, he stays in the picture, whole.
 const { clamp, damp, lerp, smoothstep, degToRad } = MathUtils
 const HIDDEN = 42 // screens; from here on the drone is too high to see him
 const LAST = 39.9 // he says goodbye
@@ -92,7 +91,7 @@ const RUN = {
 }
 const RUNS = [5.5, 9] // metres a second: from a walk to a full run
 const QUICKEST = [1.12, 1.75] // cycles a second, walking and running
-const FLIGHT = [34, 18] // metres a second: faster than the first he fades, slower than the second he is back
+const LEAP = 400 // metres a second; nobody scrolls that fast, so he has been put somewhere else
 
 const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
@@ -116,14 +115,6 @@ export function createGuide(gltf) {
   group.add(figure)
   const bones = {}
   const meshes = []
-  const there = { value: 1 }
-  const fades = (shader) => {
-    withLamps(shader)
-    shader.uniforms.there = there
-    shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform float there;\nvoid main() {')
-      .replace('#include <clipping_planes_fragment>', 'if (there < 0.99 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= there) discard;')
-  }
   const faces = [] // the parts that move when he speaks
   figure.traverse((o) => {
     if (o.isBone) bones[o.name] = o
@@ -131,6 +122,13 @@ export function createGuide(gltf) {
     // He is close by whenever he is there at all, and his bones move far from where the shapes were made.
     o.frustumCulled = false
     o.receiveShadow = true
+    // Which bones a point hangs on comes as whole numbers. For those Windows makes each of his shaders a second time, while
+    // everything waits, so they are given as ordinary ones.
+    const { skinIndex } = o.geometry.attributes
+    if (skinIndex && !(skinIndex.array instanceof Float32Array)) {
+      const { count } = skinIndex
+      o.geometry.setAttribute('skinIndex', new BufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => skinIndex.getComponent(i >> 2, i & 3)), 4))
+    }
     if (o.material.map) {
       o.material.map.anisotropy = 4
       // Lights his face a little at night; see shade()
@@ -149,7 +147,7 @@ export function createGuide(gltf) {
       material.roughnessMap ??= white
       material.metalnessMap ??= white
     }
-    o.material.onBeforeCompile = fades
+    o.material.onBeforeCompile = withLamps
     o.material.customProgramCacheKey = () => 'guide'
     if (o.morphTargetInfluences) faces.push(o)
     meshes.push(o)
@@ -172,7 +170,7 @@ export function createGuide(gltf) {
 
   const now = {
     s: -1, way: 0, ground: 0, speed: 0, cycle: 0, yaw: 0, moving: 0, turning: 0, still: 0, running: 0, slope: 0, pelvis: 0, foot: 0, sign: 1, gaze: [0, 0], sinceStart: 0,
-    point: 0, wave: 0, arm: 1, talk: 0, there: 1, tilt: 0, face: [0, 0, 0, 0, 0, 0], drawn: 0,
+    point: 0, wave: 0, arm: 1, talk: 0, tilt: 0, face: [0, 0, 0, 0, 0, 0], drawn: 0,
   }
   const spot = [0, 0]
   const before = [0, 0]
@@ -322,13 +320,8 @@ export function createGuide(gltf) {
     const held = standAt(s)
     const way = wayAt(held)
     const moved = now.s < 0 ? 0 : way - now.way
-    const jumped = now.s < 0 || Math.abs(moved) > 7 || calm
     const pace = Math.abs(moved) / dt
-    const gone = !calm && now.s >= 0 && pace > (now.there < 0.5 ? FLIGHT[1] : FLIGHT[0])
-    now.there = calm ? 1 : clamp(now.there + (gone ? -dt : dt) / 0.35, 0, 1)
-    there.value = now.there
-    group.visible = now.there > 0.01
-    if (now.there < 0.5) guideShadow.on.value = 0
+    const jumped = now.s < 0 || pace > LEAP || calm
     now.way = way
     now.s = s
     placeAt(held, spot)
@@ -374,7 +367,7 @@ export function createGuide(gltf) {
     const gait = lerp(0.34, size, now.moving)
     // A heel touches the ground twice in a cycle.
     const foot = Math.floor(now.cycle * 2)
-    if (foot !== now.foot && !jumped && now.there > 0.6 && moving > 0.25) footfall.heard?.(moving * Math.min(size, 1), now.running > 0.5)
+    if (foot !== now.foot && !jumped && moving > 0.25) footfall.heard?.(moving * Math.min(size, 1), now.running > 0.5)
     now.foot = foot
     // Steps on the spot while he turns hardly go forwards.
     const facing = Math.cos(shortest(now.yaw - Math.atan2(after[0] - before[0], after[1] - before[1])))
@@ -503,7 +496,7 @@ export function createGuide(gltf) {
     object: group,
     shadowShapes: shapes,
     get here() {
-      return group.visible && now.there > 0.6
+      return group.visible
     },
     shown,
     update,

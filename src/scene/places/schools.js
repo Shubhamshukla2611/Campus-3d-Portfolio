@@ -178,7 +178,7 @@ function planter(kit, m, plants) {
 }
 
 // What stands across the path from the library.
-export async function buildSchools({ m, plants, rest }) {
+export async function buildSchools({ m, plants, emblem, rest }) {
   const kit = new Kit()
   const facingPath = -Math.PI / 2
   kit.absorb(mainSchool(m), place(17.6, 0, -219.6, facingPath))
@@ -189,6 +189,7 @@ export async function buildSchools({ m, plants, rest }) {
   await rest()
   sidePath(kit, m)
   await rest()
+  await emblem // see path.js
   garden(kit, m, plants)
   await rest()
   planter(kit, m, plants)

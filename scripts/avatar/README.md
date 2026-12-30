@@ -3,7 +3,8 @@
 `python metaperson.py metaperson.glb ../../public/models/avatar.glb` (in this folder; needs numpy, scipy, Pillow) makes
 the figure that walks ahead of the visitor. `metaperson.glb` is the avatar as it was downloaded from MetaPerson Creator.
 The script gives it a skeleton of 21 bones, every bone at rest in line with the world axes. To change his looks or
-clothes, put a new download in its place and run it again.
+clothes, put a new download in its place and run it again. Then `node scripts/avatar/pack.mjs public/models/avatar.glb`
+(in the project's folder) makes the file a quarter smaller without changing him.
 The expressions he speaks and blinks with are mixed from those of the download, see `FACES` in the script.
 How he moves is worked out in `src/scene/avatar.js`, how his mouth follows the words in `src/scene/speech.js`.
 

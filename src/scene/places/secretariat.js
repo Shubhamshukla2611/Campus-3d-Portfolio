@@ -141,24 +141,28 @@ function garden(kit, b, m, plants, at) {
 
 // The Vice Chancellor's Secretariat: a porch under two stepped arched roofs, its garden, and the doors behind.
 // The front faces +z before `at` puts it against a wall.
-export function addSecretariat(kit, m, plants, at) {
+export async function addSecretariat(kit, m, plants, at, rest) {
   const b = new Kit()
   const low = vault(b, m, 0.9, 6, 3.95, [2.3])
   vault(b, m, 5.2, 9.6, 4.35, [8.9])
   doorway(b, m, 3.95, low)
 
   b.box(m.paving, 6, FLOOR, 5.4, 0, 0, 2.7)
+  await rest()
   for (let i = 0; i < 3; i++) {
+    await rest()
     b.box(m.riser, 5.6, FLOOR - i * 0.15 - 0.03, 0.36, 0, 0, 5.4 + 0.18 + i * 0.36)
     b.box(m.step, 5.66, 0.03, 0.4, 0, FLOOR - i * 0.15 - 0.03, 5.4 + 0.19 + i * 0.36)
   }
   for (const s of [-1, 1]) {
+    await rest()
     for (const h of [0.55, 0.9]) b.strut(m.silver, [s * 2.75, FLOOR + h, 5.3], [s * 2.75, h - 0.02, 6.5], 0.025, 8)
     b.cylinder(m.silver, 0.03, 0.95, s * 2.75, FLOOR, 5.3, { sides: 8 }).cylinder(m.silver, 0.03, 0.9, s * 2.75, 0, 6.5, { sides: 8 })
   }
   pebbles(b, m, -3.75, 2, 0.5)
   pebbles(b, m, 3.75, 3.4, 0.5)
 
+  await rest()
   bowlLamp(b, m, -4.6, 3.75)
 
   garden(kit, b, m, plants, at)
