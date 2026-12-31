@@ -23,6 +23,19 @@ const certificates = [
     href: 'https://ude.my/UC-086555d4-8f62-4ee1-a41f-5ba0822d3f72',
   },
 ]
+const leetcode = { label: 'LeetCode', icon: 'code', href: 'https://leetcode.com/u/AuiRd4TANd/' }
+// Hangs below the certificates
+const practice = {
+  title: '200+ DSA problems solved',
+  dish: ['DSA Problems'],
+  side: 'On LeetCode and GeeksforGeeks',
+  from: 'LeetCode and GeeksforGeeks',
+  maker: 'LeetCode 50 and 100 Days Badges',
+  fact: '200+',
+  when: '50 and 100 Days Badges, 2026',
+  href: leetcode.href,
+  link: 'LeetCode profile',
+}
 
 const github = { label: 'GitHub', icon: 'github', href: 'https://github.com/Shubhamshukla2611' }
 const linkedin = { label: 'LinkedIn', icon: 'linkedin', href: 'https://www.linkedin.com/in/shubham-shukla-7839b1325/' }
@@ -50,7 +63,7 @@ export const profile = {
       ['Certified', 'Oracle Certified Foundations Associate, Agentic AI'],
       ['Based in', 'New Delhi, India'],
     ],
-    links: [resume, github, linkedin],
+    links: [resume, github, linkedin, leetcode],
   },
 
   skills: {
@@ -185,8 +198,8 @@ export const profile = {
   },
 
   canteen: {
-    title: 'Certificates',
-    certificates,
+    title: 'Certificates and achievements',
+    menu: [...certificates, practice],
   },
 
   beyond: {
@@ -204,7 +217,7 @@ export const profile = {
     line: 'Hiring for an AI role, or have an idea worth building? Write to me.',
     email: 'shubhamshu382@gmail.com',
     resume,
-    links: [github, linkedin],
+    links: [github, linkedin, leetcode],
   },
 
   // What the guide says on the way, and the buttons below it
@@ -221,7 +234,7 @@ export const profile = {
     journey: { line: 'My internship, and my degree here at this university.', button: 'Full details' },
     learning: { line: "Right now I'm going deeper into Agentic AI.", button: 'Read more' },
     canteen: {
-      line: `Today's special: ${count[certificates.length]}.`,
+      line: `Today's special: ${count[certificates.length]} and 200+ DSA problems.`,
       button: 'See the menu',
     },
     beyond: {

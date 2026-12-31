@@ -96,12 +96,12 @@ function Learning({ onWalk }) {
 function Canteen() {
   return (
     <div className="menu">
-      {profile.canteen.certificates.map(({ title, from, when, href }) => (
+      {profile.canteen.menu.map(({ title, from, when, href, link = 'View certificate' }) => (
         <article key={title}>
           <h3>{title}</h3>
           <p>{from}</p>
           <p className="when">{when}</p>
-          <Links links={[{ label: 'View certificate', icon: 'arrow', href }]} about={title} />
+          <Links links={[{ label: link, icon: 'arrow', href }]} about={title} />
         </article>
       ))}
     </div>

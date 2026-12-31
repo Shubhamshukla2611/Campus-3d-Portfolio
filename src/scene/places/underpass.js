@@ -173,12 +173,12 @@ async function shops(m, rest) {
 }
 
 // The menu on the wall beside the gate of the canteen: the certificates, each with who gave it, and its date or its hours where
-// a price would be. The rows share the height there is, so a further certificate only makes the writing smaller.
+// a price would be. The rows share the height there is, so a further one only makes the writing smaller.
 function menuTexture() {
   const { wide, high } = MENU
   const w = 1152
   return signTexture(w, Math.round((w * high) / wide), '#1b2521', (ctx, cw, ch) => {
-    const { certificates, title } = profile.canteen
+    const { menu, title } = profile.canteen
     const edge = 78
     const letters = (weight, px) => (ctx.font = `${weight} ${px}px "Anek Latin Variable", sans-serif`)
     ctx.textAlign = 'center'
@@ -192,10 +192,10 @@ function menuTexture() {
     ctx.fillRect(edge, 282, cw - edge * 2, 6)
 
     const top = 300
-    const lines = certificates.reduce((sum, { dish, side }) => sum + dish.length + (side ? 0.7 : 0) + 1.25, 0)
+    const lines = menu.reduce((sum, { dish, side }) => sum + dish.length + (side ? 0.7 : 0) + 1.25, 0)
     const row = Math.min((ch - top - 24) / lines, 104)
     let y = top + (ch - top - 24 - row * lines) / 2
-    for (const { dish, side, maker, fact } of certificates) {
+    for (const { dish, side, maker, fact } of menu) {
       ctx.textAlign = 'left'
       ctx.fillStyle = '#f5efdf'
       y += row * 0.22

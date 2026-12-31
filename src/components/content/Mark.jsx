@@ -3,6 +3,7 @@ const SHAPES = {
   mail: <path d="M2.8 5.3h18.4v13.4H2.8ZM3.3 6l8.7 7 8.7-7" />,
   download: <path d="M12 3.5v11.5M7 10.5l5 5 5-5M4 20.5h16" />,
   arrow: <path d="M6.5 17.5 17.5 6.5M8.5 6.5h9v9" />,
+  code: <path d="M8.5 6.5 3 12l5.5 5.5M15.5 6.5 21 12l-5.5 5.5M13.5 4.5l-3 15" />,
   copy: <path d="M8.5 8.5h11v12h-11ZM15.5 8.5v-5h-11v12h4" />,
   done: <path d="m4.5 12.5 5 5 10-11" />,
   github: (
