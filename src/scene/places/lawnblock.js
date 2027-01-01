@@ -27,13 +27,14 @@ function bay(kit, m, width, y) {
   kit.box(m.white, width, 0.16, 0.5, 0, y + 0.9, 0.24)
 }
 
-function face(kit, m, points, i, floors, bays, { recess = false } = {}) {
+async function face(kit, m, points, i, floors, bays, { recess = false } = {}, rest) {
   const [[x0, z0], [x1, z1]] = [points[i], points[(i + 1) % points.length]]
   const length = Math.hypot(x1 - x0, z1 - z0)
   const b = new Kit()
   const w = Math.min(5.2, (length - 1.4) / Math.max(1, bays) - 0.9)
   for (let f = 0; f < floors; f++) {
     for (let k = 0; k < bays; k++) {
+      await rest()
       const at = new Kit()
       bay(at, m, w, f * STOREY)
       b.absorb(at, place((k - (bays - 1) / 2) * (w + 0.9), 0, 0))
@@ -49,20 +50,20 @@ function body(kit, m, points, grown, floors) {
 }
 
 // The large red block beside the lawn: cut corners, a white band over every floor, brick turrets on the roof.
-export function lawnBlock(kit, m, x, z) {
+export async function lawnBlock(kit, m, x, z, rest) {
   const b = new Kit()
   const floors = 6
   const [hw, hd, corner] = [17, 14.5, 6.5]
   const main = cut(hw, hd, corner)
   body(b, m, main, cut(hw, hd, corner, 0.16), floors)
   const top = floors * STOREY
-  face(b, m, main, 0, floors, 3)
-  face(b, m, main, 1, floors, 0, { recess: true })
-  face(b, m, main, 2, floors, 2)
-  face(b, m, main, 3, floors, 1)
-  face(b, m, main, 5, floors, 1)
-  face(b, m, main, 6, floors, 2)
-  face(b, m, main, 7, floors, 0, { recess: true })
+  await face(b, m, main, 0, floors, 3, {}, rest)
+  await face(b, m, main, 1, floors, 0, { recess: true }, rest)
+  await face(b, m, main, 2, floors, 2, {}, rest)
+  await face(b, m, main, 3, floors, 1, {}, rest)
+  await face(b, m, main, 5, floors, 1, {}, rest)
+  await face(b, m, main, 6, floors, 2, {}, rest)
+  await face(b, m, main, 7, floors, 0, { recess: true }, rest)
 
   // Turrets on the corners, white boxes and planting between them
   for (const sx of [-1, 1]) {
@@ -83,7 +84,8 @@ export function lawnBlock(kit, m, x, z) {
   }
 
   // Wings that step down towards the main path
-  ;[[-20.2, 6.6, 11, 4], [-25.6, 5, 9, 3]].forEach(([wx, w, d, n]) => {
+  for (const [wx, w, d, n] of [[-20.2, 6.6, 11, 4], [-25.6, 5, 9, 3]]) {
+    await rest()
     const h = n * STOREY
     b.box(m.brick, w, h, d * 2, wx, 0, 0)
     for (let f = 0; f < n; f++) b.box(m.white, w + 0.3, 0.72, d * 2 + 0.32, wx, (f + 1) * STOREY - 0.72, 0)
@@ -101,6 +103,6 @@ export function lawnBlock(kit, m, x, z) {
       for (let f = 0; f < n; f++) for (const k of [-1, 0, 1]) side.absorb(((t) => (bay(t, m, 4.4, f * STOREY), t))(new Kit()), place(k * 5.6, 0, 0))
       b.absorb(side, place(wx - w / 2, 0, 0, -Math.PI / 2))
     }
-  })
-  kit.absorb(b, place(x, 0, z))
+  }
+  await kit.absorbSlowly(b, place(x, 0, z), rest)
 }

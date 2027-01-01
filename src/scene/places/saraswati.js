@@ -57,7 +57,9 @@ async function figure(m, rest) {
   const b = new Kit()
   const stone = m.statue
   b.add(stone, lathe([[0.001, 0.045], [0.24, 0.045], [0.265, 0.03], [0.265, 0.001]]), place(0, 0, 0, 0, [1.1, 1, 0.92]))
+  await rest()
   b.add(stone, sari())
+  await rest()
   // Body, neck and head
   b.add(stone, lathe([[0.076, 0.53], [0.074, 0.565], [0.088, 0.625], [0.096, 0.665], [0.09, 0.71], [0.06, 0.742], [0.034, 0.757], [0.031, 0.8]]), place(0, 0, 0, 0, [1.08, 1, 0.8]))
   await rest()
@@ -91,18 +93,21 @@ async function figure(m, rest) {
     ball(b, stone, s * 0.098, 0.712, 0, 0.036)
     limb(b, stone, [[s * 0.1, 0.712, 0.004], [s * 0.152, 0.61, 0.012], [s * 0.158, 0.535, 0.05], [s * 0.1, 0.485, 0.125]], 0.031, 0.017)
     limb(b, stone, [[s * 0.1, 0.72, -0.012], [s * 0.18, 0.675, -0.012], [s * 0.222, 0.725, 0.012], [s * 0.212, 0.83, 0.036]], 0.03, 0.015)
+    await rest()
     // Hands and bangles
     ball(b, stone, s * 0.088, 0.48, 0.133, 0.028, 0.015, 0.02, s * 0.3, 12)
     ball(b, stone, s * 0.21, 0.85, 0.038, 0.014, 0.027, 0.011, 0, 12)
     for (const r of [0, 1]) ball(b, stone, s * (0.217 - r * 0.002), 0.785 - r * 0.018, 0.028, 0.0225, 0.005, 0.0225, 0, 14)
   }
   b.add(stone, new BoxGeometry(0.075, 0.1, 0.026), place(0.212, 0.905, 0.045, 0, 1, 0, -0.15))
+  await rest()
   for (let i = 0; i < 16; i++) ball(b, stone, -0.212 + Math.sin(i * 0.3927) * 0.025, 0.828 + Math.cos(i * 0.3927) * 0.044, 0.054, 0.0065, 0.0065, 0.0065, 0, 7)
 
   // Veena: a neck with a gourd at each end, frets and a scroll
   const [low, high] = [[0.235, 0.415, 0.115], [-0.255, 0.515, 0.125]]
   await rest()
   b.strut(stone, low, high, 0.016, 12)
+  await rest()
   ball(b, stone, 0.19, 0.392, 0.118, 0.074, 0.066, 0.06, 0.2)
   ball(b, stone, -0.18, 0.452, 0.114, 0.056, 0.052, 0.05, 0.2)
   for (let i = 0; i < 13; i++) {
@@ -126,7 +131,10 @@ async function figure(m, rest) {
   for (const s of [-1, 1]) {
     await rest()
     const strand = new CatmullRomCurve3(v([[s * 0.062, 0.742, 0.012], [s * 0.066, 0.7, 0.078], [s * 0.052, 0.6, 0.1], [s * 0.04, 0.5, 0.155], [s * 0.03, 0.38, 0.142], [s * 0.017, 0.24, 0.15]]))
-    for (const [i, p] of strand.getSpacedPoints(24).entries()) ball(b, i % 6 === 5 ? m.redPaint : m.marigold, p.x, p.y, p.z, 0.0165, 0.013, 0.0155, i, 9)
+    for (const [i, p] of strand.getSpacedPoints(24).entries()) {
+      await rest()
+      ball(b, i % 6 === 5 ? m.redPaint : m.marigold, p.x, p.y, p.z, 0.0165, 0.013, 0.0155, i, 9)
+    }
   }
   await rest()
   for (let i = 0; i < 6; i++) ball(b, i < 2 ? m.marigold : m.garland, 0, 0.226 - i * 0.019, 0.156, 0.027 - i * 0.0015, 0.015, 0.024, 0, 10)
@@ -146,7 +154,7 @@ export async function buildSaraswati(kit, m, at, rest) {
     y += h
   }
   // Turned a little towards those who come along the path
-  b.absorb(await figure(m, rest), place(0, y + 0.02, -0.02, -0.6, 1.06))
+  await b.absorbSlowly(await figure(m, rest), place(0, y + 0.02, -0.02, -0.6, 1.06), rest)
 
   const [w, h] = CASE
   const e = w / 2
@@ -165,5 +173,5 @@ export async function buildSaraswati(kit, m, at, rest) {
   await rest()
   for (const x of [-0.22, 0.22]) b.box(m.lampShade, 0.14, 0.018, 0.05, x, y + h - 0.02, 0.33)
   b.light([0, y + h + 0.05, 0.62], { color: SOFT, power: 3.4, reach: 6, towards: [0, -0.75, -0.6], cut: -0.2, soft: 0.6, day: 1 })
-  kit.absorb(b, at)
+  await kit.absorbSlowly(b, at, rest)
 }

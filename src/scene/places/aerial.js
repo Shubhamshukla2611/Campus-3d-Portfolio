@@ -3,7 +3,7 @@ import {
   RepeatWrapping, RingGeometry, Shape, ShapeGeometry, ShaderMaterial, SRGBColorSpace, Vector3,
 } from 'three'
 import { useWalk } from '../../store/useWalk'
-import { breaks } from '../cover'
+import { breaks } from '../breaks'
 import { Kit, place, random } from '../kit'
 import { lifeTime } from '../life'
 import { hash, patches } from '../scatter'

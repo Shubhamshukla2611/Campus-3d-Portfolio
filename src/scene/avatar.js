@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, DepthTexture, Group, MathUtils, Matrix4, MeshBasicMaterial, NearestFilter, OrthographicCamera, Quaternion, Vector3, WebGLRenderTarget,
+  Box3, BufferAttribute, DepthTexture, Group, MathUtils, Matrix4, MeshBasicMaterial, NearestFilter, OrthographicCamera, Quaternion, Sphere, Vector3, WebGLRenderTarget,
 } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { asideAt, sampleCamera, shownAt, standAt, turnNarrow } from '../data/route'
@@ -101,6 +101,16 @@ const ease = (t) => t * t * (3 - 2 * t)
 // Rises over the first part of a stretch of time and falls over the last
 const during = (t, from, to, fade) => ease(clamp((t - from) / fade, 0, 1)) * ease(clamp((to - t) / fade, 0, 1))
 
+// Where a part of him is, for the order in which things are drawn. three.js would work that out from each of its points, bones
+// and all, and the first picture would wait for it; a few of them tell as much.
+function around(mesh) {
+  const { count } = mesh.geometry.attributes.position
+  const box = new Box3()
+  const point = new Vector3()
+  for (let i = 0; i < count; i += 40) box.expandByPoint(mesh.getVertexPosition(i, point))
+  return box.getBoundingSphere(new Sphere())
+}
+
 // His own shadow. The shadows of the campus stand still and are drawn only now and then; he moves all the time, so he
 // has a small map to himself, which every material looks up (see GUIDE_CODE in lamps.js).
 const MAP = 384
@@ -152,6 +162,8 @@ export function createGuide(gltf) {
     if (o.morphTargetInfluences) faces.push(o)
     meshes.push(o)
   })
+  figure.updateMatrixWorld(true)
+  for (const mesh of meshes) mesh.boundingSphere = around(mesh)
   const rest = Object.fromEntries(Object.entries(bones).map(([name, bone]) => [name, bone.position.clone()]))
   const down = (name) => rest[name].clone().normalize()
   const SIDES = [

@@ -42,7 +42,8 @@ export function useScrollWalk(trackRef, reducedMotion) {
     own.on = !reducedMotion && window.matchMedia('(pointer: coarse)').matches
     const show = (scroll) => {
       useWalk.setState({ progress: walkOf(scroll), opened: Math.min(1, (scroll * pageLength) / OPENING) })
-      if (scroll) document.documentElement.classList.remove('is-back') // see first.jsx
+      const { classList } = document.documentElement
+      if (scroll && classList.contains('is-back')) classList.remove('is-back') // see first.jsx
     }
 
     let first = true
@@ -74,12 +75,16 @@ export function useScrollWalk(trackRef, reducedMotion) {
     }
     window.addEventListener('pagehide', save)
 
+    // The page itself only stops at whole pixels of the screen, and at a slow pace those make steps of uneven size. While
+    // Lenis moves it, the walk goes by where Lenis really is.
+    let lenis = null
+    const shareOf = ({ start, end, progress }) => (lenis?.isScrolling === 'smooth' && end > start ? gsap.utils.clamp(0, 1, (lenis.animatedScroll - start) / (end - start)) : progress)
     const trigger = ScrollTrigger.create({
       trigger: track,
       start: 'top top',
       end: 'bottom bottom',
-      onUpdate: (self) => setProgress(self.progress),
-      onRefresh: (self) => setProgress(self.progress),
+      onUpdate: (self) => setProgress(shareOf(self)),
+      onRefresh: (self) => setProgress(shareOf(self)),
     })
 
     if (reducedMotion) {
@@ -90,9 +95,13 @@ export function useScrollWalk(trackRef, reducedMotion) {
     }
 
     // A turn of the wheel is a few steps at an easy pace.
-    const lenis = new Lenis({ lerp: 0.07, wheelMultiplier: 0.75 })
+    lenis = new Lenis({ lerp: 0.07, wheelMultiplier: 0.75 })
     lenisRef.current = lenis
-    lenis.on('scroll', ScrollTrigger.update)
+    lenis.on('scroll', () => {
+      ScrollTrigger.update()
+      const share = shareOf(trigger)
+      if (share !== own.to) setProgress(share)
+    })
     // The walk has a clock of its own. Pictures come at slightly uneven times, and steps as uneven as those look like
     // stumbling; so the clock takes even steps that follow the real ones. After a long gap it goes on where it was
     // instead of leaping ahead.

@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CustomToneMapping } from 'three'
 import { useWalk } from '../store/useWalk'
 import { Campus } from './Campus'
@@ -12,6 +12,16 @@ import { Sharpness } from './Sharpness'
 // Phones draw every picture anew, straight to the page. The way slow computers save time (see Effects.jsx), with fewer
 // pixels and the pictures before, is no quicker there, and grass and flowers get blurred on the way.
 const FINE = phone ? [1.5, 2] : [1.25] // the second for quick phones, see Sharpness.jsx
+
+// In a turn of its own: setting up the canvas, the campus and the effects all at once holds up the page.
+function Next({ children }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setOn(true), 30)
+    return () => clearTimeout(timer)
+  }, [])
+  return on && children
+}
 
 export default function WalkCanvas({ reducedMotion }) {
   const [losses, setLosses] = useState(0)
@@ -47,7 +57,7 @@ export default function WalkCanvas({ reducedMotion }) {
         gl={{ antialias: phone, powerPreference: 'high-performance', toneMapping: CustomToneMapping }}
       >
         <Campus reducedMotion={reducedMotion} />
-        {phone ? <Sharpness onChange={setLevel} /> : <Effects reducedMotion={reducedMotion} />}
+        {phone ? <Sharpness onChange={setLevel} /> : <Next><Effects reducedMotion={reducedMotion} /></Next>}
       </Canvas>
     </div>
   )

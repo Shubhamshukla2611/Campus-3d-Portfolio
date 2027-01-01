@@ -1,11 +1,10 @@
 import { Vector3 } from 'three'
 import { sampleCamera, totalLength } from '../data/route'
+import { breaks } from './breaks'
 import { Kit, place } from './kit'
 import { GROUND } from './places/ground'
 import { PASSAGE } from './places/underpass'
 import { addPlants, hash, patches, tint } from './scatter'
-import { phone } from './shaders'
-import { useWalk } from '../store/useWalk'
 
 // Grass and low growth for the whole campus. It is set out last, over a map drawn from the finished models,
 // so it can only stand on open soil: never on a road, a path or a step, nor inside a wall, a bench or a sign.
@@ -41,30 +40,6 @@ const [W, H] = [(X1 - X0) / FINE, (Z0 - Z1) / FINE]
 const LOW = -0.25
 const HIGH = 0.7
 const FAR = 2
-
-// Comes back as soon as the page has seen to everything else. A timer would add a few ms each time.
-const channel = new MessageChannel()
-const queue = []
-channel.port1.onmessage = () => queue.shift()()
-const soon = (done) => {
-  queue.push(done)
-  channel.port2.postMessage(0)
-}
-
-const WALKING = phone ? 4 : 7 // ms
-
-// Lets the page draw and respond in between, whenever a stretch of work has taken long enough.
-export function breaks() {
-  let since = performance.now()
-  return async () => {
-    // While someone walks there is only a little time left in every picture, and the next one comes first.
-    const { resting } = useWalk.getState()
-    const walking = !resting
-    if (performance.now() - since < (walking ? WALKING : 14)) return
-    await new Promise((done) => (walking ? requestAnimationFrame(() => soon(done)) : soon(done)))
-    since = performance.now()
-  }
-}
 
 async function clearance(objects, rest) {
   const map = new Float32Array(W * H).fill(FAR)

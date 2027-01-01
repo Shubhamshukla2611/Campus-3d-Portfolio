@@ -67,7 +67,7 @@ async function tower(kit, m, s, rest) {
   }, 8.2)
 }
 
-function cabin(kit, m, s) {
+async function cabin(kit, m, s, rest) {
   // Guard room, a gap with its own small gate, then a brick pier beside the lane
   kit.box(m.brick, 3.3, 2.9, 5, s * 12.75, 0, -1.5)
   kit.box(m.brick, 1.25, 2.9, 4.4, s * 9.35, 0, -1.2)
@@ -88,8 +88,10 @@ function cabin(kit, m, s) {
   kit.box(m.concrete, 0.5, 0.42, 0.5, s * 7.95, 3.74, 0)
   for (const dx of [-0.11, 0.11]) kit.cylinder(m.pole, 0.08, 2.4, s * 7.95 + dx, 4.1, 0, { sides: 10 })
 
+  await rest()
   addSign(kit, s < 0 ? 'SECURITY' : 'VISITORS', 0.95, 0.34, place(s * 9.35, 2.4, 1.02), { background: '#e9dfc2', color: '#5b1a1a' })
   for (const [dx, y] of [[-0.2, 1.75], [0.22, 1.8], [0.02, 1.35]]) kit.box(m.paint, 0.26, 0.34, 0.01, s * 9.35 + dx, y, 1.01)
+  await rest()
   if (s < 0) addSign(kit, 'ENQUIRY', 1.5, 0.3, place(x, 2.72, 1.03), { background: '#8f2023', color: '#f6efe2' })
 }
 
@@ -101,7 +103,7 @@ function chair(kit, m, x, z, turn) {
   kit.absorb(c, place(x, 0.12, z, turn))
 }
 
-function island(kit, m, plants) {
+async function island(kit, m, plants, rest) {
   const nose = 2.6
   kit.box(m.concrete, 3.8, 0.16, 9.1, 0, 0, nose - 4.55)
   kit.add(m.concrete, new CircleGeometry(1.95, 40), place(0, 0.16, nose, 0, 1, -Math.PI / 2))
@@ -118,10 +120,12 @@ function island(kit, m, plants) {
       return y + h
     }, 3.75)
     for (const dx of [-0.11, 0.11]) kit.cylinder(m.pole, 0.085, 1.95, x + dx, 4.55, 0, { sides: 10 })
+    await rest()
     addSign(kit, s < 0 ? 'IN' : 'OUT', 0.68, 0.36, place(x + s * 0.02, 2.42, 0.56), { background: '#1c5fc0', color: '#ffffff', size: 0.86 })
     kit.box(m.paint, 0.26, 0.5, 0.01, x, 1.5, 0.53)
   }
 
+  await rest()
   // Black stone between them with the university's name in gold
   kit.box(m.black, 2, 2.35, 0.2, 0, 0.1, 0.1).box(m.capstone, 2, 0.1, 0.34, 0, 2.45, 0.1)
   const name = signTexture(768, 300, '#131415', (ctx, w) => {
@@ -136,6 +140,7 @@ function island(kit, m, plants) {
   kit.add(m.gold, new CylinderGeometry(0.4, 0.4, 0.03, 40), place(0, 1.98, 0.21, 0, 1, Math.PI / 2))
   kit.add(m.emblem, new CircleGeometry(0.36, 40), place(0, 1.98, 0.235))
 
+  await rest()
   // Clipped hedge around taller domes, pots in front
   const hedge = []
   for (const x of [-0.75, 0.75]) for (const z of [1.55, 2.95]) hedge.push(place(x, 0.12, z, Math.PI / 2, [1, 1.05, 1.02]))
@@ -193,11 +198,11 @@ function leaf(m, direction, banner) {
 }
 
 // Letters on the wall to the right of the gate, with a second line on a frame above it; they are lit from inside at night.
-function jubilee(kit, m, font) {
+async function jubilee(kit, m, font, rest) {
   // Well clear of the gate tower, and still within the opening view
   const left = 19.8
   const size = 0.97
-  const line = (text, x0, x1, y) => {
+  const line = async (text, x0, x1, y) => {
     // Set letter by letter with air between them, and thin: seen at an angle, thick or tight letters run together.
     const { glyphs, resolution } = font.data
     const air = 0.2
@@ -210,12 +215,13 @@ function jubilee(kit, m, font) {
     const wide = (size * (x1 - x0)) / width
     for (const [letter, at] of letters) {
       if (letter === ' ') continue
+      await rest()
       kit.add(m.lettering, new TextGeometry(letter, { font, size: 1, depth: 0.03, curveSegments: 4 }), place(left + size * x0 + at * wide, y, 0.24, 0, [wide, 0.56 * size, 1]))
     }
   }
-  line('GURU GOBIND SINGH INDRAPRASTHA UNIVERSITY', 0, 8.9, 1.46)
-  line('CELEBRATING', 1.85, 4.4, 2.78)
-  line('YEARS', 6.02, 7.21, 2.78)
+  await line('GURU GOBIND SINGH INDRAPRASTHA UNIVERSITY', 0, 8.9, 1.46)
+  await line('CELEBRATING', 1.85, 4.4, 2.78)
+  await line('YEARS', 6.02, 7.21, 2.78)
   kit.add(m.jubilee, new PlaneGeometry(1.32 * size, 1.65 * size), place(left + size * 5.19, 3.12, 0.36))
   for (const y of [2.86, 3.12]) kit.box(m.gate, size * 5.1, 0.05, 0.05, left + size * 4.5, y, 0.22)
   for (const x of [2.1, 3.6, 5.19, 6.9]) kit.box(m.gate, 0.06, 1, 0.06, left + size * x, 2.3, 0.17)
@@ -228,7 +234,8 @@ export async function buildGate({ m, plants, font, rest }) {
   for (const s of [-1, 1]) {
     await rest()
     await tower(kit, m, s, rest)
-    cabin(kit, m, s)
+    await rest()
+    await cabin(kit, m, s, rest)
   }
 
   await rest()
@@ -256,9 +263,9 @@ export async function buildGate({ m, plants, font, rest }) {
   kit.add(m.redPaint, new CylinderGeometry(1.16, 1.16, 0.14, 64), place(0, 8.92, 0.32, 0, 1, Math.PI / 2))
 
   await rest()
-  jubilee(kit, m, font)
+  await jubilee(kit, m, font, rest)
   await rest()
-  island(kit, m, plants)
+  await island(kit, m, plants, rest)
   await rest()
   addBarricade(kit, m, 5.6, -5.6, 0.12)
 
@@ -304,16 +311,18 @@ export async function buildGate({ m, plants, font, rest }) {
 
   await rest()
   // Both lanes open inwards, in step with the scroll
-  const leaves = [-1, 1].flatMap((lane) => [
+  const leaves = []
+  for (const { x, reach, banner } of [-1, 1].flatMap((lane) => [
     { x: lane * HINGE.outer, reach: -lane, banner: lane < 0 },
     { x: lane * HINGE.inner, reach: lane },
-  ]).map(({ x, reach, banner }) => {
+  ])) {
+    await rest()
     const hinge = new Group()
     hinge.position.set(x, 0, -0.2)
     hinge.add(leaf(m, reach, banner))
     kit.group.add(hinge)
-    return { hinge, turn: reach * MathUtils.degToRad(94) }
-  })
+    leaves.push({ hinge, turn: reach * MathUtils.degToRad(94) })
+  }
   const group = await kit.finishSlowly(rest)
   let shadowAt = -1
   let was = -1

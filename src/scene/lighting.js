@@ -1,6 +1,6 @@
 import { BackSide, Color, Mesh, PMREMGenerator, Scene, ShaderChunk, SphereGeometry, Vector3 } from 'three'
 import { GUIDE_CODE, LAMP_CODE, LAMP_HEAD } from './lamps'
-import { phone } from './shaders'
+import { caughtUp, pause, phone } from './breaks'
 
 // One set of lights for the whole campus. Every place is lit by the same sky and the same sun, whichever way
 // the walk turns; covered places are described by their roof and openings. There are three times of day: the walk
@@ -349,7 +349,8 @@ export function createSkyLight(gl, skyMaterial) {
     // The sky has to be set for that time already, see setSky.
     at: (time) => (ready ? (lights[time] ??= make()) : empty).texture,
     ready: (async () => {
-      for (const program of programs) while (!gone && !program.isReady()) await new Promise((done) => setTimeout(done, 10))
+      for (const program of programs) while (!gone && !program.isReady()) await pause(10)
+      await caughtUp(gl)
       ready = true
     })(),
     dispose() {

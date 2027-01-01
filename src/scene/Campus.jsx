@@ -15,7 +15,8 @@ import { buildLanterns } from './lanterns'
 import { createLife } from './life'
 import { aimSun, createSkyLight, DAYLIGHT, SHADOW, shadowFrom, snapToShadow, TIMES } from './lighting'
 import { createMaterials, textureUrls } from './materials'
-import { breaks, buildCover } from './cover'
+import { breaks, caughtUp } from './breaks'
+import { buildCover } from './cover'
 import { places as campus } from './places'
 import { boardFont } from './places/boards'
 import { buildAerial } from './places/aerial'
@@ -27,7 +28,7 @@ import { createPlants } from './plants'
 import { createSkyMaterial, setSky, Sky } from './Sky'
 import { voice } from '../store/voice'
 import { carryVoice } from './voice'
-import { compile, pause, phone, waitFor } from './shaders'
+import { allBuilt, compile, pause, phone, waitFor } from './shaders'
 import { lightWater, setWaterPixels, showMirror, takeMirror, waterDisc, waterMaterial, waterTime } from './water'
 
 const sites = [...campus, { id: 'lanterns', build: buildLanterns, from: 0, to: 3 }]
@@ -53,6 +54,7 @@ const allSites = (built) => built.filter(({ id }) => sites.some((site) => site.i
 const LUMP = 1.2e6 // bytes sent at once
 const AHEAD = 8 // screens
 const sent = new WeakSet()
+const drawn = new WeakSet() // with the shaders they are meant for
 const shapeSize = ({ geometry, instanceMatrix }) => [...Object.values(geometry.attributes), geometry.index, instanceMatrix].reduce((sum, a) => sum + (a?.array?.byteLength ?? 0), 0)
 const texturesOf = (material) => [material].flat().flatMap((m) => Object.values(m)).filter((v) => v?.isTexture)
 const here = () => useWalk.getState().progress * totalLength
@@ -64,16 +66,28 @@ const materialsIn = (objects) => {
   return [...found]
 }
 
-// The pictures on these surfaces go to the graphics card, one after the other. Without a pause its queue fills up after the
-// first few, and then the page has to wait until there is room again.
-async function sendTextures(gl, materials) {
-  for (const texture of new Set(materials.flatMap(texturesOf))) {
-    // Some are drawn only later on
-    if (!texture.image || texture.userData.draw || sent.has(texture)) continue
-    sent.add(texture)
-    gl.initTexture(texture)
-    await pause(24)
+// Hands a picture over once the graphics card is through with what came before. Until then there may be no room for it in the
+// queue, and the page would have to wait there, for as long as the driver is busy with a shader. Not in pieces: some drivers
+// then make its smaller versions, for the distance, too dark.
+async function sendTexture(gl, texture) {
+  await caughtUp(gl)
+  gl.initTexture(texture)
+}
+
+// The pictures on these surfaces go to the graphics card, one after the other, whoever asks for them.
+let sending = Promise.resolve()
+function sendTextures(gl, materials) {
+  const work = async () => {
+    for (const texture of new Set(materials.flatMap(texturesOf))) {
+      // Some are drawn only later on
+      if (!texture.image || texture.userData.draw || sent.has(texture)) continue
+      sent.add(texture)
+      await sendTexture(gl, texture)
+    }
   }
+  const done = sending.then(work)
+  sending = done.catch(() => {})
+  return done
 }
 
 // Buildings stand still, so nobody has to work out in every picture where their parts are. What does move, the wings of
@@ -163,7 +177,7 @@ function shadowKinds(gl, scene, now) {
   }
   return {
     // Shadows are never drawn on the page itself, and for that the shaders would be others.
-    prepare: (camera) => clear(() => compile(gl, kinds, camera, scene, new WebGLRenderTarget(1, 1))),
+    prepare: (camera) => compile(gl, kinds, camera, scene, new WebGLRenderTarget(1, 1), clear),
     // One after the other: the first use of a shader takes a moment.
     draw: async (cancelled) => {
       const { draw, done } = pixel(gl, scene)
@@ -198,6 +212,23 @@ function ahead(m) {
   return group
 }
 
+// Draws everything once into a single pixel, a few shapes at a time. The first picture would otherwise do all at once what
+// is only done the first time, and take ten times as long as those after it.
+async function rehearse(gl, scene, guide, cancelled) {
+  const { draw, done } = pixel(gl, scene)
+  const waiting = []
+  scene.traverseVisible((o) => (o.isMesh || o.isPoints) && waiting.push(o))
+  while (waiting.length && !cancelled()) {
+    const few = waiting.splice(0, 6)
+    draw(few, false)
+    for (const mesh of few) drawn.add(mesh)
+    await caughtUp(gl)
+  }
+  done()
+  if (!cancelled()) guide.shade(gl, TIMES[useWalk.getState().time])
+  await caughtUp(gl)
+}
+
 const unsent = (object) => {
   const found = []
   object.traverse((o) => (o.isMesh || o.isPoints) && !sent.has(o) && found.push(o))
@@ -228,6 +259,7 @@ function createSender(gl, scene, camera) {
   const ready = compile(gl, kinds, camera, scene)
   const { draw, done } = pixel(gl, scene)
   const all = []
+  const known = new Set()
   let stopped = false
   let last = ready
   const work = async (object) => {
@@ -235,6 +267,13 @@ function createSender(gl, scene, camera) {
     while (waiting.length && !stopped) {
       const lump = lumpOf(waiting)
       all.push(...lump)
+      // The guide takes shaders of his own even for this, and so do shapes without normals.
+      const others = lump.filter((mesh) => {
+        const kind = [mesh.isSkinnedMesh, mesh.isInstancedMesh, Boolean(mesh.instanceColor), mesh.morphTargetInfluences?.length, Object.keys(mesh.geometry.attributes)].join()
+        return !known.has(kind) && known.add(kind)
+      })
+      if (others.length) await compile(gl, { traverse: (look) => others.forEach((mesh) => look(Object.create(mesh, { material: { value: plain } }))) }, camera, scene)
+      if (stopped) return
       // Asked for with the first picture, all at once, these take a while too.
       for (const mesh of lump) if (!mesh.isInstancedMesh && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
       scene.overrideMaterial = plain
@@ -243,7 +282,7 @@ function createSender(gl, scene, camera) {
       } finally {
         scene.overrideMaterial = null
       }
-      await pause(0)
+      await caughtUp(gl)
     }
   }
   return {
@@ -254,7 +293,7 @@ function createSender(gl, scene, camera) {
       stopped = true
       done()
       // They have yet to be drawn with the shaders they are meant for, see warmUp.
-      for (const mesh of all) sent.delete(mesh)
+      for (const mesh of all) if (!drawn.has(mesh)) sent.delete(mesh)
       shape.dispose()
       plain.dispose()
       for (const mesh of kinds.children) if (mesh.isInstancedMesh) mesh.dispose()
@@ -304,8 +343,7 @@ function warmUp({ gl, scene, list, time, invalidate }) {
       const texture = texturesOf(waiting[0].material).find((map) => !sent.has(map))
       if (texture) {
         sent.add(texture)
-        gl.initTexture(texture)
-        return soon(part, 30)
+        return sendTexture(gl, texture).then(() => cancelled || soon(part, 30))
       }
       draw(lumpOf(waiting, ({ material }) => texturesOf(material).every((map) => sent.has(map))), false)
       // Without effects that pixel was drawn on the page itself, so the view is redrawn before it shows.
@@ -655,14 +693,17 @@ function Grounds({ reducedMotion, sky, light, assets, figure, ground, pictures }
     if (!whole || useWalk.getState().compiled) return
     // Compiling every shader up front lets the driver work on them in parallel.
     compiling.current = true
+    allBuilt(true)
     let cancelled = false
     const shadows = shadowKinds(gl, scene, true)
     const others = shadowKinds(gl, scene, false)
     Promise.all([compile(gl, scene, camera), compile(gl, guide.shadowShapes, camera, null, new WebGLRenderTarget(1, 1)), shadows.prepare(camera), waitFor.effects, light.ready, pictures, sendTextures(gl, materialsIn(scene.children.filter((o) => o.isMesh))), sender.current.send(new Group())]).catch(() => {}).then(async () => {
       await shadows.draw(() => cancelled)
       shadows.dispose()
+      if (!cancelled) await rehearse(gl, scene, guide, () => cancelled)
       if (cancelled) return others.dispose()
       sender.current.dispose()
+      allBuilt(false)
       useWalk.setState({ compiled: true })
       // The places further on need these. The first picture goes ahead of them.
       const next = ahead(assets.m)

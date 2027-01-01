@@ -127,12 +127,22 @@ async function verges(kit, m, plants, rest) {
   for (const [x, z] of [[-4.9, -113.4], [-4.9, -139], [4.9, -147], [-4.9, -169]]) bowlLamp(kit, m, x, z)
   // The projects, each on a board of its own. Seats, posts and trees leave the view of them free.
   await rest()
-  for (const id of PROJECTS) addBoard(kit, m, id)
+  for (const id of PROJECTS) {
+    addBoard(kit, m, id)
+    await rest()
+  }
   addBoard(kit, m, 'journey')
+  await rest()
   // Each pair of posts carries the name of a project
   const names = profile.projects.entries.map(({ banner }) => banner)
-  for (const [i, z] of [-126.5, -140, -155.5, -169.5].entries()) bannerPole(kit, m, 4.95, z, names[i])
-  for (const [i, z] of [-125.5, -141, -154.5, -166].entries()) bannerPole(kit, m, -4.95, z, names[i])
+  for (const [i, z] of [-126.5, -140, -155.5, -169.5].entries()) {
+    await rest()
+    bannerPole(kit, m, 4.95, z, names[i])
+  }
+  for (const [i, z] of [-125.5, -141, -154.5, -166].entries()) {
+    await rest()
+    bannerPole(kit, m, -4.95, z, names[i])
+  }
   await rest()
   for (const [x, z, s] of [[-5.4, -180, 1], [5.4, -203.4, -1]]) lampPost(kit, m, x, z, s)
   // Fire point
@@ -159,7 +169,7 @@ export async function buildPath({ m, plants, emblem, rest }) {
   await rest()
   linkBridge(kit, m, -175)
   await rest()
-  lawnBlock(kit, m, 42, -141)
+  await lawnBlock(kit, m, 42, -141, rest)
   await rest()
   glassBlock(kit, m, place(-21.5, 0, -158, Math.PI / 2))
   await rest()

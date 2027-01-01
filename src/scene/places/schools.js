@@ -20,11 +20,12 @@ function window(b, m, x, y, w, cooled) {
 
 // Red mass with a white band at every floor. The outline runs along the front from left to right, then back.
 // doorway: the side whose ground floor has no windows, because one goes in there
-function mass(b, m, outline, floors, seed, { pairs = true, doorway = -1 } = {}) {
+async function mass(b, m, outline, floors, seed, rest, { pairs = true, doorway = -1 } = {}) {
   const rnd = random(seed)
   const height = floors * STOREY + 0.9
   prism(b, m.warmBrick, outline, height, 0)
-  outline.forEach(([x0, z0], i) => {
+  for (const [i, [x0, z0]] of outline.entries()) {
+    await rest()
     const [x1, z1] = outline[(i + 1) % outline.length]
     const length = Math.hypot(x1 - x0, z1 - z0)
     const wall = new Kit()
@@ -46,7 +47,7 @@ function mass(b, m, outline, floors, seed, { pairs = true, doorway = -1 } = {}) 
       }
     }
     b.absorb(wall, place((x0 + x1) / 2, 0, (z0 + z1) / 2, Math.atan2(z0 - z1, x1 - x0)))
-  })
+  }
 }
 
 // Open white frame on a roof terrace
@@ -64,9 +65,9 @@ function entrance(b, m, x, y, z) {
 }
 
 // Beside the lawn: the wall steps forward twice, and its near corner is cut off. Front +z.
-function mainSchool(m) {
+async function mainSchool(m, rest) {
   const b = new Kit()
-  mass(b, m, [[-13.6, -12], [-13.6, -4.4], [-10, -0.6], [-7.6, 0], [0, 0], [0, 0.8], [7.4, 0.8], [7.4, 1.6], [15, 1.6], [15, -12]], 4, 5)
+  await mass(b, m, [[-13.6, -12], [-13.6, -4.4], [-10, -0.6], [-7.6, 0], [0, 0], [0, 0.8], [7.4, 0.8], [7.4, 1.6], [15, 1.6], [15, -12]], 4, 5, rest)
   for (const [x, z] of [[-0.12, 0.1], [7.28, 0.9], [-7.5, 0.12]]) b.cylinder(m.grey, 0.07, 14.4, x, 0, z, { sides: 8 })
   b.box(m.warmBrick, 5.4, 3.2, 6, 11, 15.3, -5).box(m.whitewash, 5.8, 0.3, 6.4, 11, 18.5, -5)
   // Ground-floor doorway at the right, with its grille and ramp rail
@@ -77,17 +78,17 @@ function mainSchool(m) {
 }
 
 // Across the side path: an eight-sided tower, a set-back wing that steps down in terraces, and a low link.
-function farSchool(m) {
+async function farSchool(m, rest) {
   const b = new Kit()
   const [cx, cz, r] = [-13, -6.4, 7]
   const corner = Array.from({ length: 8 }, (_, i) => {
     const a = Math.PI * (1.125 - i / 4)
     return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]
   })
-  mass(b, m, corner, 4, 9, { doorway: 2 })
-  mass(b, m, [[-7.5, -13], [-7.5, -3.4], [-0.6, -3.4], [-0.6, -13]], 4, 12)
-  mass(b, m, [[-0.6, -13], [-0.6, -5], [5.6, -5], [5.6, -13]], 3, 15)
-  mass(b, m, [[5.6, -13], [5.6, -6.6], [11, -6.6], [11, -13]], 2, 16)
+  await mass(b, m, corner, 4, 9, rest, { doorway: 2 })
+  await mass(b, m, [[-7.5, -13], [-7.5, -3.4], [-0.6, -3.4], [-0.6, -13]], 4, 12, rest)
+  await mass(b, m, [[-0.6, -13], [-0.6, -5], [5.6, -5], [5.6, -13]], 3, 15, rest)
+  await mass(b, m, [[5.6, -13], [5.6, -6.6], [11, -6.6], [11, -13]], 2, 16, rest)
   prism(b, m.warmBrick, corner.map(([x, z]) => [cx + (x - cx) * 0.8, cz + (z - cz) * 0.8]), 2.4, 15.2)
   pergola(b, m, -5.6, 15.3, -6)
   pergola(b, m, -2.2, 15.3, -6.4)
@@ -104,10 +105,10 @@ function farSchool(m) {
 }
 
 // Wing at the back that joins the two, with an open passage on its first floor.
-function linkWing(m) {
+async function linkWing(m, rest) {
   const b = new Kit()
-  mass(b, m, [[-12, -8], [-12, 0], [12, 0], [12, -8]], 3, 21)
-  mass(b, m, [[-5, -8], [-5, 1.2], [0.4, 1.2], [0.4, -8]], 4, 22, { doorway: 1 })
+  await mass(b, m, [[-12, -8], [-12, 0], [12, 0], [12, -8]], 3, 21, rest)
+  await mass(b, m, [[-5, -8], [-5, 1.2], [0.4, 1.2], [0.4, -8]], 4, 22, rest, { doorway: 1 })
   b.box(m.whitewash, 4.4, 0.16, 1.7, -2.3, 0, 2)
   entrance(b, m, -2.3, 0.16, 1.2)
   pergola(b, m, 5, 11.7, -3)
@@ -131,7 +132,7 @@ function sidePath(kit, m) {
   for (const [x, z] of [[17, 2.8], [17, 5.9], [21.6, 2.8]]) kit.cylinder(m.whitewash, 0.24, 2.8, x, 1.5, WALK_Z + z, { sides: 14 })
 }
 
-function garden(kit, m, plants) {
+async function garden(kit, m, plants, rest) {
   const rnd = random(23)
   kit.box(m.turf, 12.6, 0.08, 34, 10.4, -0.05, -219.6)
 
@@ -142,13 +143,16 @@ function garden(kit, m, plants) {
   for (let z = -205; z > -236.5; z -= 0.75) if (rnd() > 0.3) clump(4.9, z, 2, 0.7, rnd() < 0.55 ? '#f5b81c' : '#fbfaf4')
   for (let x = 6; x < 13; x += 0.7) clump(x, WALK_Z + 2.7, 3, 0.7, '#f2a516')
   for (const [x, z] of [[7.6, -212], [8.4, -219], [7.4, -226.5], [10.6, -232]]) clump(x, z, 14, 2, '#fbfaf4')
+  await rest()
   addFlowers(kit, m, plants, beds, { bloom: 0.055 })
+  await rest()
 
   addTrees(kit, plants, [
     { x: 9.4, z: -226.6, height: 6.4 }, { x: 8, z: -219.8, height: 5 }, { x: 11.6, z: -230.4, height: 4.6 }, { x: 10.6, z: -213, height: 5.2 },
     { x: 7.8, z: -206.6, height: 8.6 }, { x: 13, z: -207.5, height: 6 }, { x: 14.6, z: -222.5, height: 5 },
     { x: 11, z: -244.6, height: 5.8 }, { x: 15, z: -248, height: 6.8 }, { x: 18.6, z: -243.8, height: 5 }, { x: 31, z: -243.4, height: 7 }, { x: 34, z: -235.6, height: 6.4 },
   ])
+  await rest()
   // Bushes cut to a cone, and loose ones by the wall
   addPlants(kit, m.leafDense, plants.bush, [
     [8.2, 0.3, -216, 0.62, 1.1], [10.2, 0, -216.6, 0.7, 0.8], [13.6, 0, -227, 0.9, 0.8], [14.8, 0, -215, 0.8, 0.9], [14.4, 0, -231.6, 0.8, 0.8], [12.4, 0, -210.6, 0.8, 0.7],
@@ -157,7 +161,9 @@ function garden(kit, m, plants) {
   addHedge(kit, m, plants.lowHedge, 5.4, WALK_Z - 2.7, 13, WALK_Z - 2.7)
 
   for (const [x, z] of [[5.6, -213], [6.4, -224.6], [7.2, -236], [12.4, -241.6]]) bowlLamp(kit, m, x, z, 4)
+  await rest()
   bannerPole(kit, m, 5.3, -208.5)
+  await rest()
   bannerPole(kit, m, 7.6, -243.6)
   // Litter bin on its post
   kit.box(m.green, 0.42, 0.5, 0.36, 5.7, 0.35, -211).box(m.dark, 0.3, 0.12, 0.38, 5.7, 0.62, -211).box(m.green, 0.1, 0.35, 0.1, 5.7, 0, -211)
@@ -181,16 +187,16 @@ function planter(kit, m, plants) {
 export async function buildSchools({ m, plants, emblem, rest }) {
   const kit = new Kit()
   const facingPath = -Math.PI / 2
-  kit.absorb(mainSchool(m), place(17.6, 0, -219.6, facingPath))
+  await kit.absorbSlowly(await mainSchool(m, rest), place(17.6, 0, -219.6, facingPath), rest)
   await rest()
-  kit.absorb(farSchool(m), place(25, 0, -258, facingPath))
+  await kit.absorbSlowly(await farSchool(m, rest), place(25, 0, -258, facingPath), rest)
   await rest()
-  kit.absorb(linkWing(m), place(41, 0, -240, facingPath))
+  await kit.absorbSlowly(await linkWing(m, rest), place(41, 0, -240, facingPath), rest)
   await rest()
   sidePath(kit, m)
   await rest()
   await emblem // see path.js
-  garden(kit, m, plants)
+  await garden(kit, m, plants, rest)
   await rest()
   planter(kit, m, plants)
   return kit.finishSlowly(rest)

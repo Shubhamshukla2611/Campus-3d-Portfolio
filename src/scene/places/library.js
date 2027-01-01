@@ -177,7 +177,7 @@ async function outside(kit, m, plants, font, rest) {
   }
 }
 
-function shell(kit, m) {
+async function shell(kit, m, rest) {
   const mid = BACK / 2
   // Front wall: dark glass above low brick at the sides, clear glass with two open doorways in the middle
   for (const s of [-1, 1]) {
@@ -197,13 +197,17 @@ function shell(kit, m) {
   kit.box(m.paint, 2.5, 1.36, 0.05, -0.6, 3.5, 0.42)
   for (const x of [-1.6, 0.4]) kit.box(m.silver, 0.02, 0.6, 0.02, x, 4.86, 0.42)
   for (const [i, line] of ['UNIVERSITY', 'INFORMATION AND', 'RESOURCE CENTRE'].entries()) {
+    await rest()
     addSign(kit, line, 2.3, 0.4, place(-0.6, 4.6 - i * 0.42, 0.455), { background: '#f1f0ea', color: '#2c3a4a', size: 0.74 })
   }
+  await rest()
   // Light from the reading hall falls out through the doors onto the porch
   for (const x of DOORS) kit.light([x, 2.7, 0.7], { color: NEUTRAL, power: 34, reach: 12, towards: [0, -0.1, 1], cut: 0, soft: 0.7 })
   kit.box(m.stone, HALF * 2, 0.06, -BACK, 0, -0.01, mid)
   kit.box(m.white, HALF * 2, 5.6, 0.3, 0, 0, BACK)
+  await rest()
   waffle(kit, m, -HALF, HALF, BACK, 0, CEILING, 0.75)
+  await rest()
   for (let i = 0; i < 12; i++) {
     for (let j = 0; j < 10; j++) {
       if ((i + j * 2) % 3) continue
@@ -245,20 +249,27 @@ async function shelves(kit, m, rest) {
   }
   for (const s of [-1, 1]) {
     await rest()
-    for (let i = 0; i < 6; i++) for (const dx of [0, 3.05]) unit(s * (10.2 + dx), -6 - i * 3.7, 0)
+    for (let i = 0; i < 6; i++) for (const dx of [0, 3.05]) {
+      await rest()
+      unit(s * (10.2 + dx), -6 - i * 3.7, 0)
+    }
   }
-  for (let i = 0; i < 6; i++) unit(-8 + i * 3.1, -28.6, 0)
+  for (let i = 0; i < 6; i++) {
+    await rest()
+    unit(-8 + i * 3.1, -28.6, 0)
+  }
   for (const s of [-1, 1]) for (const z of [-2.1, -5.2]) unit(s * 16.4, z, Math.PI / 2)
   await rest()
   kit.instances(new BoxGeometry(1, 1, 1), m.books, spines, { cast: false, colors: () => covers[Math.floor(rnd() * covers.length)] })
 }
 
-function reading(kit, m) {
+async function reading(kit, m, rest) {
   const chairs = []
   const stacks = []
   const rnd = random(5)
   const covers = ['#7b2230', '#23405f', '#d9d2c0', '#2f5b47', '#b58a3c'].map((c) => new Color(c))
   for (const z of [-12, -16.5, -21, -25.5]) {
+    await rest()
     for (const x of [-3.2, 3.2]) {
       kit.box(m.wood, 4.6, 0.05, 1.3, x, 0.73, z)
       kit.box(m.wood, 4.2, 0.12, 0.05, x, 0.6, z)
@@ -277,12 +288,15 @@ function reading(kit, m) {
   }
   const at = chairs.map(([x, z, ry]) => place(x, 0, z, ry))
   const part = (geometry, material, offset) => kit.instances(geometry, material, at.map((a) => a.clone().multiply(offset)))
+  await rest()
   part(new RoundedBoxGeometry(0.5, 0.09, 0.48, 3, 0.04), m.chair, place(0, 0.47, 0))
   part(new RoundedBoxGeometry(0.5, 0.46, 0.08, 4, 0.04), m.chair, place(0, 0.86, 0.25, 0, 1, -0.14))
   for (const dx of [-0.22, 0.22]) {
+    await rest()
     for (const z of [-0.2, 0.22]) kit.instances(new RoundedBoxGeometry(0.03, 0.45, 0.03, 1, 0.01), m.black, at.map((a) => a.clone().multiply(place(dx, 0.22, z))))
     kit.instances(new RoundedBoxGeometry(0.03, 0.5, 0.03, 1, 0.01), m.black, at.map((a) => a.clone().multiply(place(dx, 0.62, 0.23))))
   }
+  await rest()
   kit.instances(new BoxGeometry(1, 1, 1), m.books, stacks, { colors: () => covers[Math.floor(rnd() * covers.length)] })
 }
 
@@ -290,12 +304,12 @@ export async function buildLibrary({ m, plants, font, rest }) {
   const kit = new Kit()
   await outside(kit, m, plants, font, rest)
   await rest()
-  shell(kit, m)
+  await shell(kit, m, rest)
   await rest()
   const contents = new Kit()
   await shelves(contents, m, rest)
   await rest()
-  reading(contents, m)
+  await reading(contents, m, rest)
   await rest()
   const quiet = signTexture(512, 160, '#22402f', (ctx, w, h) => {
     ctx.fillStyle = '#f3efe4'

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Group, IcosahedronGeometry, InstancedMesh, Vector3 } from 'three'
 import { AIR, sampleCamera } from '../../data/route'
-import { breaks } from '../cover'
+import { breaks } from '../breaks'
 import { place, random } from '../kit'
 import { hash, patches, tint } from '../scatter'
 

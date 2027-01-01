@@ -166,7 +166,7 @@ export class Kit {
   }
 
   // Takes over the shapes of another kit, moved by a matrix.
-  absorb(other, matrix) {
+  *taking(other, matrix) {
     for (const lamp of other.lamps) {
       const moved = { ...lamp, at: lamp.at.clone(), towards: lamp.towards.clone() }
       if (matrix) {
@@ -175,7 +175,23 @@ export class Kit {
       }
       this.lamps.push(moved)
     }
-    for (const [material, list] of other.parts) for (const g of list) this.add(material, g, matrix)
+    for (const [material, list] of other.parts) {
+      for (const g of list) {
+        this.add(material, g, matrix)
+        yield
+      }
+    }
+  }
+
+  absorb(other, matrix) {
+    for (const _ of this.taking(other, matrix));
+    return this
+  }
+
+  // The same for a whole building, with the page drawing in between
+  async absorbSlowly(other, matrix, rest) {
+    let n = 0
+    for (const _ of this.taking(other, matrix)) if (++n % 50 === 0) await rest()
     return this
   }
 

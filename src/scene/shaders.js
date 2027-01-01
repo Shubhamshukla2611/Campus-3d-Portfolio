@@ -1,28 +1,79 @@
 import { BufferAttribute, BufferGeometry, Group, HalfFloatType, Mesh, WebGLRenderTarget } from 'three'
+import { breaks, caughtUp, pause, phone } from './breaks'
 
 // Shaders are made by the graphics driver, on the side and many at a time, if it is told about them early enough. Whatever
 // is drawn before its shader is there holds up the page.
 
-export const phone = window.matchMedia('(pointer: coarse)').matches
-export const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+export { pause, phone }
 
 // What the first picture has to wait for besides the campus: the shaders of the effects.
 export const waitFor = { effects: null }
 
+// The driver works on every shader it knows of at once. With all of them it takes the whole processor, and the page, which has
+// to follow the visitor's scrolling, waits its turn for up to a second. So it gets the next one when it is done with another.
+const BUILDING = 3
+const WAITING = 5 // the campus stands, and there is nothing to do but wait for them
+let most = BUILDING
+export const allBuilt = (yes) => (most = yes ? WAITING : BUILDING)
+const busy = new Set()
+async function room() {
+  for (;;) {
+    for (const program of busy) if (!program.program || program.isReady()) busy.delete(program)
+    if (busy.size < most) return
+    await pause(12)
+  }
+}
+const programsOf = (gl, material) => [...(gl.properties.get(material).programs?.values() ?? [])]
+
+const asked = new WeakSet()
+
 // three's own compileAsync asks about every material every 10 ms, and each time the page waits for the answer.
-async function finished(gl, materials) {
-  const programs = [...materials].flatMap((material) => [...(gl.properties.get(material).programs?.values() ?? [])])
-  // One that was thrown away meanwhile has no program left and never gets ready.
-  for (const program of new Set(programs)) while (program.program && !program.isReady()) await pause(20)
+async function finished(gl, materials, rest) {
+  const programs = [...materials].flatMap((material) => programsOf(gl, material))
+  for (const program of new Set(programs)) {
+    // One that was thrown away meanwhile has no program left and never gets ready.
+    while (program.program && !program.isReady()) await pause(20)
+    if (!program.program || asked.has(program)) continue
+    // What a shader wants to be told is asked for once. The first picture would ask that of all of them in a row.
+    asked.add(program)
+    await caughtUp(gl)
+    if (!program.program) continue
+    program.getUniforms()
+    program.getAttributes()
+    await rest()
+  }
 }
 
+// Which shader a shape gets depends on its material and on these. More of the same kind need not be looked at.
+const kindOf = (o) => [o.material.uuid, o.isInstancedMesh, Boolean(o.instanceColor), o.isSkinnedMesh, o.receiveShadow, o.geometry.morphAttributes.position?.length, Object.entries(o.geometry.attributes).map(([name, { itemSize }]) => name + itemSize)].join()
+
 // The effects draw into an offscreen target, and shaders are specific to that, so one has to be bound here too.
-export async function compile(gl, object, camera, scene = null, target = phone ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType })) {
-  gl.setRenderTarget(target)
-  const materials = gl.compile(object, camera, scene)
-  gl.setRenderTarget(null)
+// within: put around each stretch of the work, which stops now and then to let the page draw
+export async function compile(gl, object, camera, scene = null, target = phone ? null : new WebGLRenderTarget(1, 1, { type: HalfFloatType }), within = (work) => work()) {
+  const rest = breaks()
+  const kinds = new Map()
+  object.traverse((o) => {
+    if (!o.material) return
+    const kind = Array.isArray(o.material) ? o.uuid : kindOf(o)
+    if (!kinds.has(kind)) kinds.set(kind, o)
+  })
+  const materials = new Set()
+  for (const one of kinds.values()) {
+    // Thrown away meanwhile
+    const lone = { traverse: (look) => look(one), traverseVisible: () => {} }
+    await room()
+    within(() => {
+      gl.setRenderTarget(target)
+      for (const material of gl.compile(lone, camera, scene ?? object)) {
+        materials.add(material)
+        for (const program of programsOf(gl, material)) if (!asked.has(program)) busy.add(program)
+      }
+      gl.setRenderTarget(null)
+    })
+    await rest()
+  }
   target?.dispose()
-  await finished(gl, materials)
+  await finished(gl, materials, rest)
 }
 
 // One that fills a whole picture or, with target null, the page itself
